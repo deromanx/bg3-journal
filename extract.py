@@ -121,18 +121,16 @@ IMG_MAX_W = 900   # 最大寬度（px），超過則縮小
 
 # 舊式 VML 圖片（<w:pict><v:imagedata r:id>）：S38 的 docx 有一半插圖是這種格式，
 # 只找 w:drawing 會靜默漏圖。獨立編號 img_vNNN，不擠動 img_NNN 的既有檔名。
-# 更早的集數也有少量 VML 圖尚未回補；要回補時調低此值重跑即可。
-VML_FROM_SESSION = 38
 _VML_IMAGEDATA = "{urn:schemas-microsoft-com:vml}imagedata"
 _MC_FALLBACK   = "{http://schemas.openxmlformats.org/markup-compatibility/2006}Fallback"
 _R_NS = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
 
-def find_image_refs(p_el, session_id: int) -> list:
+def find_image_refs(p_el) -> list:
     """依文件順序回傳段落內圖片 [(rId, is_vml)]；略過 AlternateContent 的 Fallback 重複圖。"""
     refs = []
     for el in p_el.iter(qn("w:drawing"), _VML_IMAGEDATA):
         if el.tag == _VML_IMAGEDATA:
-            if session_id < VML_FROM_SESSION or any(a.tag == _MC_FALLBACK for a in el.iterancestors()):
+            if any(a.tag == _MC_FALLBACK for a in el.iterancestors()):
                 continue
             refs.append((el.get(_R_NS + "id"), True))
         else:
@@ -224,7 +222,7 @@ def extract_docx(docx_path: Path, session_id: int) -> list[dict]:
     num_indent = _build_num_indent_map(docx_path)
 
     for para in doc.paragraphs:
-        image_refs = find_image_refs(para._element, session_id)
+        image_refs = find_image_refs(para._element)
 
         # ── 圖片 ──
         if image_refs:
