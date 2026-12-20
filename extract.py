@@ -119,6 +119,28 @@ def resolve_type(t: str, left: int) -> str:
 # ── 圖片存檔 ──────────────────────────────────────────────────
 IMG_MAX_W = 900   # 最大寬度（px），超過則縮小
 
+# 舊式 VML 圖片（<w:pict><v:imagedata r:id>）：S38 的 docx 有一半插圖是這種格式，
+# 只找 w:drawing 會靜默漏圖。獨立編號 img_vNNN，不擠動 img_NNN 的既有檔名。
+# 更早的集數也有少量 VML 圖尚未回補；要回補時調低此值重跑即可。
+VML_FROM_SESSION = 38
+_VML_IMAGEDATA = "{urn:schemas-microsoft-com:vml}imagedata"
+_MC_FALLBACK   = "{http://schemas.openxmlformats.org/markup-compatibility/2006}Fallback"
+_R_NS = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
+
+def find_image_refs(p_el, session_id: int) -> list:
+    """依文件順序回傳段落內圖片 [(rId, is_vml)]；略過 AlternateContent 的 Fallback 重複圖。"""
+    refs = []
+    for el in p_el.iter(qn("w:drawing"), _VML_IMAGEDATA):
+        if el.tag == _VML_IMAGEDATA:
+            if session_id < VML_FROM_SESSION or any(a.tag == _MC_FALLBACK for a in el.iterancestors()):
+                continue
+            refs.append((el.get(_R_NS + "id"), True))
+        else:
+            blip = el.find(".//" + qn("a:blip"))
+            if blip is not None:
+                refs.append((blip.get(_R_NS + "embed"), False))
+    return refs
+
 def save_image(blob: bytes, out_path: Path, ext: str):
     # 回傳值：成功且能取得尺寸 → (w, h)；成功但無尺寸 → True；失敗 → False。
     # 已存在則跳過解碼/縮放（只改文字重跑時不必重存全部圖片），但仍讀回尺寸。
@@ -197,29 +219,28 @@ def extract_docx(docx_path: Path, session_id: int) -> list[dict]:
     rels = doc.part.rels
     img_dir = IMAGES_DIR / str(session_id)
     img_counter = 0
+    vml_counter = 0
     raw = []  # {"t": ..., "v": ..., "left": int}
     num_indent = _build_num_indent_map(docx_path)
 
     for para in doc.paragraphs:
-        drawings = para._element.findall(".//" + qn("w:drawing"))
+        image_refs = find_image_refs(para._element, session_id)
 
         # ── 圖片 ──
-        if drawings:
-            for drawing in drawings:
-                blip = drawing.find(".//" + qn("a:blip"))
-                if blip is None:
-                    continue
-                embed_id = blip.get(
-                    "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}embed"
-                )
+        if image_refs:
+            for embed_id, is_vml in image_refs:
                 if embed_id not in rels:
                     continue
                 rel = rels[embed_id]
                 try:
                     blob = rel.target_part.blob
                     ext  = Path(rel.target_ref).suffix or ".png"
-                    img_counter += 1
-                    fname = f"img_{img_counter:03d}.webp"
+                    if is_vml:
+                        vml_counter += 1
+                        fname = f"img_v{vml_counter:03d}.webp"
+                    else:
+                        img_counter += 1
+                        fname = f"img_{img_counter:03d}.webp"
                     out   = img_dir / fname
                     dims = save_image(blob, out, ext)
                     if dims:

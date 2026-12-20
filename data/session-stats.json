@@ -706,5 +706,16 @@
     "roasts": 25,
     "praises": 6,
     "ff": 2
+  },
+  "38": {
+    "deaths": 0,
+    "downed": 1,
+    "fallen_by": {
+      "曹": 1
+    },
+    "duels": [],
+    "roasts": 25,
+    "praises": 4,
+    "ff": 2
   }
 }
