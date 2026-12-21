@@ -11,6 +11,11 @@ import html
 import json
 from pathlib import Path
 
+try:
+    from PIL import Image
+except ImportError:  # pragma: no cover
+    Image = None
+
 BASE_DIR = Path(__file__).parent
 OUT_DIR = BASE_DIR / "s"
 SITE = "https://deromanx.github.io/bg3-journal"
@@ -19,16 +24,21 @@ TEMPLATE = """<!DOCTYPE html>
 <html lang="zh-TW">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0f0c09">
   <title>{title}</title>
+  <meta name="description" content="{desc}">
   <meta property="og:type" content="article">
   <meta property="og:title" content="{title}">
   <meta property="og:description" content="{desc}">
   <meta property="og:url" content="{site}/s/{id}.html">
   <meta property="og:image" content="{image}">
+  {img_dims}
   <meta property="og:locale" content="zh_TW">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="robots" content="noindex">
   <link rel="canonical" href="{site}/#s{id}">
+  <style>html,body{{background:#0f0c09;color:#e6dcc8;font-family:system-ui,-apple-system,sans-serif;margin:0;padding:2rem;}}a{{color:#c9a84c;}}</style>
   <meta http-equiv="refresh" content="0;url=../#s{id}">
   <script>location.replace('../#s{id}');</script>
 </head>
@@ -39,14 +49,29 @@ TEMPLATE = """<!DOCTYPE html>
 """
 
 
-def first_image(sid: int) -> str:
-    """該集第一張插圖；無插圖則用全站封面。"""
+def _image_dims_meta(path: Path) -> str:
+    if Image is None or not path.exists():
+        return ""
+    try:
+        with Image.open(path) as im:
+            w, h = im.size
+        return (
+            f'<meta property="og:image:width" content="{w}">\n'
+            f'  <meta property="og:image:height" content="{h}">'
+        )
+    except Exception:
+        return ""
+
+
+def first_image(sid: int) -> tuple[str, str]:
+    """該集第一張插圖（與寬高 meta）；無插圖則用全站封面。"""
     img_dir = BASE_DIR / "data" / "images" / str(sid)
     if img_dir.is_dir():
         imgs = sorted(img_dir.glob("img_*.webp"))
         if imgs:
-            return f"{SITE}/data/images/{sid}/{imgs[0].name}"
-    return f"{SITE}/data/images/cover.webp"
+            return f"{SITE}/data/images/{sid}/{imgs[0].name}", _image_dims_meta(imgs[0])
+    cover = BASE_DIR / "data" / "images" / "cover.webp"
+    return f"{SITE}/data/images/cover.webp", _image_dims_meta(cover)
 
 
 DESC_MAX = 150
@@ -74,7 +99,10 @@ QUIZ_TEMPLATE = """<!DOCTYPE html>
 <html lang="zh-TW">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0f0c09">
   <title>{title}</title>
+  <meta name="description" content="{desc}">
   <meta property="og:type" content="website">
   <meta property="og:title" content="{title}">
   <meta property="og:description" content="{desc}">
@@ -86,6 +114,7 @@ QUIZ_TEMPLATE = """<!DOCTYPE html>
   <meta name="twitter:card" content="summary_large_image">
   <meta name="robots" content="noindex">
   <link rel="canonical" href="{site}/#quiz">
+  <style>html,body{{background:#0f0c09;color:#e6dcc8;font-family:system-ui,-apple-system,sans-serif;margin:0;padding:2rem;}}a{{color:#c9a84c;}}</style>
   <meta http-equiv="refresh" content="0;url=../#quiz">
   <script>location.replace('../#quiz');</script>
 </head>
@@ -125,8 +154,9 @@ def main():
             continue
         title = html.escape(f"{s['chapter']}・{s['title']}｜前進柏德之門")
         desc = html.escape(describe(s, awards))
+        image, img_dims = first_image(s["id"])
         page = TEMPLATE.format(
-            title=title, desc=desc, site=SITE, id=s["id"], image=first_image(s["id"])
+            title=title, desc=desc, site=SITE, id=s["id"], image=image, img_dims=img_dims
         )
         out = OUT_DIR / f"{s['id']}.html"
         if not out.exists() or out.read_text() != page:

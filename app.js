@@ -42,8 +42,91 @@ let currentId     = null;
 let currentView   = 'journal';
 let _ignoreHash   = false;
 let _statsRendered = false;
+let _milestonesRendered = false;
+let _storyRendered = false;
+const _viewScrollTop = {};
 const _contentCache = {};
 const _contentPromises = {};   // 同集內容的 in-flight fetch，避免重複請求
+const _dataFailed = new Set();
+let _shortReadTimer = null;
+
+// ── 閱讀設定（字級與夜間模式，localStorage 持久化） ────────
+const FONT_SIZES = ['m', 'l', 'xl'];
+const FS_KEY = 'bg3:fontsize';
+const NIGHT_KEY = 'bg3:night';
+const LAST_READ_KEY = 'bg3:last-read';
+
+function getFontSize() {
+  try {
+    const v = localStorage.getItem(FS_KEY);
+    return FONT_SIZES.includes(v) ? v : 'm';
+  } catch { return 'm'; }
+}
+function getNightMode() {
+  try { return localStorage.getItem(NIGHT_KEY) === '1'; } catch { return false; }
+}
+function applyReadSettings() {
+  const fs = getFontSize();
+  const night = getNightMode();
+  document.body.dataset.fontsize = fs;
+  document.body.classList.toggle('night', night);
+  const idx = FONT_SIZES.indexOf(fs);
+  document.querySelectorAll('.rs-btn[data-rs="font-dec"]').forEach(b => { b.disabled = idx <= 0; });
+  document.querySelectorAll('.rs-btn[data-rs="font-inc"]').forEach(b => { b.disabled = idx >= FONT_SIZES.length - 1; });
+  document.querySelectorAll('.rs-btn[data-rs="night"]').forEach(b => {
+    b.setAttribute('aria-pressed', night ? 'true' : 'false');
+    b.classList.toggle('active', night);
+  });
+}
+function stepFontSize(delta) {
+  const idx = Math.min(Math.max(FONT_SIZES.indexOf(getFontSize()) + delta, 0), FONT_SIZES.length - 1);
+  try { localStorage.setItem(FS_KEY, FONT_SIZES[idx]); } catch {}
+  applyReadSettings();
+}
+function toggleNightMode() {
+  const next = !getNightMode();
+  try { localStorage.setItem(NIGHT_KEY, next ? '1' : '0'); } catch {}
+  applyReadSettings();
+}
+function renderReadSettingsHtml() {
+  const fs = getFontSize();
+  const night = getNightMode();
+  const idx = FONT_SIZES.indexOf(fs);
+  return `<div class="read-settings" role="group" aria-label="閱讀設定">
+    <button type="button" class="rs-btn" data-rs="font-dec" ${act('stepFontSize', -1)} aria-label="縮小字級" title="縮小字級"${idx <= 0 ? ' disabled' : ''}>A−</button>
+    <button type="button" class="rs-btn" data-rs="font-inc" ${act('stepFontSize', 1)} aria-label="放大字級" title="放大字級"${idx >= FONT_SIZES.length - 1 ? ' disabled' : ''}>A＋</button>
+    <button type="button" class="rs-btn${night ? ' active' : ''}" data-rs="night" ${act('toggleNightMode')} aria-pressed="${night ? 'true' : 'false'}" aria-label="夜間閱讀模式" title="夜間閱讀模式">☾</button>
+  </div>`;
+}
+
+// ── Toast 簡短通知（無效 hash 等） ─────────────────────────
+let _toastTimer = null;
+function showToast(msg, ms = 3200) {
+  let el = document.getElementById('app-toast');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'app-toast';
+    el.className = 'app-toast';
+    el.setAttribute('role', 'status');
+    el.setAttribute('aria-live', 'polite');
+    document.body.appendChild(el);
+  }
+  el.textContent = msg;
+  el.classList.add('visible');
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => el.classList.remove('visible'), ms);
+}
+
+// ── 通用跳轉輔助：產生可鍵盤操作的 .xlink 按鈕 ──────────────
+function xSessionBtn(sid, label, cls = '') {
+  if (!sid) return esc(label || '');
+  return `<button type="button" class="xlink${cls ? ' ' + cls : ''}" ${act('loadSession', +sid)} aria-label="前往第 ${+sid} 集">${esc(label)}</button>`;
+}
+function xCharBtn(char, label, cls = '') {
+  const c = CHAR_ROSTER[char] || char;
+  if (!c || !CHARS_SET.has(c)) return esc(label || char || '');
+  return `<button type="button" class="xlink${cls ? ' ' + cls : ''}" ${act('openCharacter', c)} aria-label="查看${esc(c)}角色檔案">${esc(label || c)}</button>`;
+}
 
 // ── 資料載入（首屏只抓必要檔，其餘分頁切換時延遲載入）────────
 // GitHub Pages 對 JSON 固定快取 10 分鐘；index.html 的 data-version 隨資料更新遞增
@@ -85,41 +168,71 @@ function loadData(...keys) {
     if (!_dataPromises[k]) {
       const s = DATA_SOURCES[k];
       _dataPromises[k] = fetch(dataUrl(s.url))
-        .then(r => r.json())
-        .then(d => { s.assign(d); return d; })
+        .then(r => {
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          return r.json();
+        })
+        .then(d => {
+          _dataFailed.delete(k);
+          s.assign(d);
+          return d;
+        })
         .catch(() => {
-          // 失敗：套用 fallback 供本次渲染，但清掉快取，讓下次呼叫能重試
-          // （與 _contentPromises 的重試行為一致）
+          // 失敗：套用 fallback 供本次渲染，但記錄失敗並清掉快取，讓下次呼叫能重試
+          _dataFailed.add(k);
           s.assign(s.fallback);
           delete _dataPromises[k];
           return s.fallback;
         });
     }
     return _dataPromises[k];
-  }));
+  })).then(res => {
+    res.failed = keys.filter(k => _dataFailed.has(k));
+    return res;
+  });
+}
+
+function renderViewError(container, label, retryAction, retryArgs = []) {
+  if (!container) return;
+  container.innerHTML = `<div class="view-error" role="alert">
+    <p>無法載入${esc(label)}，請檢查網路連線後再試一次。</p>
+    <button type="button" class="retry-btn" ${act(retryAction, ...retryArgs)}>重試</button>
+  </div>`;
+}
+function renderViewLoading(container, label = '載入中…') {
+  if (!container) return;
+  container.innerHTML = `<div class="view-loading" role="status" aria-live="polite">✦ ${esc(label)} ✦</div>`;
 }
 
 // ── 首屏載入：側欄 + 本集戰報所需 ──────────────────────────
-Promise.all([
-  fetch(dataUrl('data/sessions-meta.json')).then(r => r.json()),
-  loadData('awards'),
-])
-.then(([sessionsData]) => {
-  sessions = sessionsData;
-  _revSessions = null;   // 重設記憶化（防 sessions 再指派時殘留舊序）
-  renderSidebar();
-  // 填入首頁最新集標題
-  const _latest = reversedSessions().find(s => !s.placeholder);
-  const _latestEl = document.getElementById('welcome-latest');
-  if (_latestEl && _latest) _latestEl.textContent = `最新・第 ${_latest.id} 集《${_latest.title}》`;
-  restoreFromHash();
-})
-.catch(() => {
-  document.getElementById('session-list').innerHTML =
-    '<li style="padding:20px 16px;font-size:12px;color:rgba(201,168,76,0.3);text-align:center">' +
-    '⚠ 無法載入日誌<br><br>' +
-    '<small>請執行 python3 extract.py<br>再用 HTTP 伺服器開啟</small></li>';
-});
+function initApp() {
+  applyReadSettings();
+  Promise.all([
+    fetch(dataUrl('data/sessions-meta.json')).then(r => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.json();
+    }),
+    loadData('awards'),
+  ])
+  .then(([sessionsData]) => {
+    sessions = sessionsData;
+    _revSessions = null;   // 重設記憶化（防 sessions 再指派時殘留舊序）
+    renderSidebar();
+    updateNavProgress();
+    updateWelcome();
+    restoreFromHash();
+  })
+  .catch(() => {
+    const list = document.getElementById('session-list');
+    if (list) {
+      list.innerHTML =
+        '<li class="view-error" style="margin:12px 10px;padding:14px 12px;font-size:12px;text-align:center">' +
+        '無法載入章節清單，請稍後重試。' +
+        '<div style="margin-top:8px"><button type="button" class="retry-btn" data-act="initApp">重試</button></div></li>';
+    }
+  });
+}
+initApp();
 
 // ── Hash 路由 ──────────────────────────────────────────────
 function _setHash(h) {
@@ -137,42 +250,169 @@ function updateTitle(prefix) {
   document.title = prefix ? `${prefix}｜前進柏德之門` : BASE_TITLE;
 }
 
-// 封面橫幅：內容往下捲就縮成細條，閱讀時少佔畫面；捲回頂端恢復
+// 封面橫幅：雙門檻（>90 收合、<20 展開）避免邊界抖動，並用 rAF 節流
 function initHeroCompact() {
+  let pending = false;
+  let lastTarget = null;
   document.addEventListener('scroll', e => {
     const t = e.target;
     if (!(t instanceof Element) || !(t.id === 'session-view' || t.classList.contains('content-scroll'))) return;
-    document.body.classList.toggle('hb-compact', t.scrollTop > 60);
+    lastTarget = t;
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(() => {
+      pending = false;
+      if (!lastTarget) return;
+      const y = lastTarget.scrollTop;
+      if (y > 90) document.body.classList.add('hb-compact');
+      else if (y < 20) document.body.classList.remove('hb-compact');
+    });
   }, { capture: true, passive: true });
 }
 initHeroCompact();
 
+// ── 統一關閉所有開啟中的彈窗／燈箱 ────────────────────────
+function closeAllModals() {
+  if (document.getElementById('lb-overlay')?.classList.contains('lb-open')) closeLightbox();
+  if (document.getElementById('rm-overlay')?.classList.contains('rm-open')) closeQuoteModal('roast');
+  if (document.getElementById('pm-overlay')?.classList.contains('pm-open')) closeQuoteModal('praise');
+  if (document.getElementById('dro-overlay')?.classList.contains('dro-open')) closeDeathRoulette();
+  if (document.getElementById('rv-overlay')?.classList.contains('rv-open')) closeRivalryPoster();
+}
+
+function getLastRead() {
+  try {
+    const obj = JSON.parse(localStorage.getItem(LAST_READ_KEY) || 'null');
+    if (obj && typeof obj.id === 'number') return obj;
+  } catch {}
+  return null;
+}
+let _lastReadTimer = null;
+function saveLastRead(id, pct) {
+  if (!id) return;
+  try { localStorage.setItem(LAST_READ_KEY, JSON.stringify({ id, pct: Math.round(Math.min(1, Math.max(0, pct)) * 1000) / 1000 })); } catch {}
+}
+function ensureWelcomeCoverLoaded() {
+  const img = document.querySelector('#welcome .welcome-cover-img[data-src]');
+  if (img && !img.getAttribute('src')) {
+    img.setAttribute('src', img.dataset.src);
+  }
+}
+function updateWelcome() {
+  const _latest = reversedSessions().find(s => !s.placeholder);
+  const _first = sessions.find(s => !s.placeholder);
+  const _latestEl = document.getElementById('welcome-latest');
+  if (_latestEl && _latest) _latestEl.textContent = `最新・第 ${_latest.id} 集《${_latest.title}》`;
+
+  const castEl = document.getElementById('welcome-cast-roles');
+  if (castEl) {
+    castEl.innerHTML = CHAR_ORDER.map(c => xCharBtn(c, c)).join(' · ');
+  }
+
+  const actionsEl = document.getElementById('welcome-actions');
+  if (!actionsEl || !_latest || !_first) return;
+  const readSet = getReadSet();
+  const last = getLastRead();
+  const lastS = last ? sessions.find(s => s.id === last.id && !s.placeholder) : null;
+  if (readSet.size > 0 || lastS) {
+    const resumeS = lastS || _latest;
+    const isLatest = resumeS.id === _latest.id;
+    actionsEl.innerHTML = `
+      <button type="button" class="welcome-cta" ${act('loadSession', resumeS.id, lastS ? last.pct : 0)}>
+        <span class="cta-arrow" aria-hidden="true">⚔︎</span> 繼續閱讀 ${esc(resumeS.chapter)}
+      </button>
+      ${isLatest ? '' : `<button type="button" class="welcome-cta welcome-cta-secondary" ${act('loadSession', _latest.id)}>最新一集・${esc(_latest.chapter)}</button>`}`;
+  } else {
+    actionsEl.innerHTML = `
+      <button type="button" class="welcome-cta" ${act('loadSession', _first.id)}>
+        <span class="cta-arrow" aria-hidden="true">⚔︎</span> 從${esc(_first.chapter)}開始
+      </button>
+      <button type="button" class="welcome-cta welcome-cta-secondary" ${act('loadSession', _latest.id)}>閱讀最新一集</button>`;
+  }
+}
+
+function saveCurrentViewScroll() {
+  if (currentView === 'stats') {
+    const el = document.getElementById('stats-view');
+    if (el) _viewScrollTop.stats = el.scrollTop;
+  } else if (currentView === 'story') {
+    const el = document.getElementById('story-view');
+    if (el) _viewScrollTop.story = el.scrollTop;
+  } else if (currentView === 'milestones') {
+    const el = document.getElementById('milestones-view');
+    if (el) _viewScrollTop.milestones = el.scrollTop;
+  }
+}
+
+function syncSidebarTabs(activeView) {
+  document.querySelectorAll('.stab').forEach(b => {
+    const on = b.dataset.view === activeView;
+    b.classList.toggle('active', on);
+    if (on) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  });
+}
+
+function focusViewHeading(view) {
+  const sel = view === 'journal' ? '#header-title' : `#${view}-inner .sub-title`;
+  const el = document.querySelector(sel);
+  if (el) {
+    if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+    el.focus({ preventScroll: true });
+  }
+}
+
 function hideAllViews() {
   quizStopTimer();   // 作答中切走：停表，回來時重新從週測首頁開始
+  clearTimeout(_shortReadTimer);
   document.body.classList.remove('hb-compact');
   VIEW_IDS.forEach(id => document.getElementById(id)?.classList.add('hidden'));
 }
 
 function goHome() {
+  closeAllModals();
+  saveCurrentViewScroll();
   currentId = null;
   currentView = 'journal';
+  document.body.dataset.view = 'home';
   _setHash('#home');
   updateTitle(null);
-  document.querySelectorAll('.stab').forEach(b => b.classList.toggle('active', b.dataset.view === 'journal'));
+  syncSidebarTabs('journal');
   hideAllViews();
+  ensureWelcomeCoverLoaded();
+  updateWelcome();
   const _wEl = document.getElementById('welcome');
   _wEl.classList.remove('hidden');
   _wEl.style.animation = 'none'; void _wEl.offsetHeight; _wEl.style.animation = '';
-  document.querySelectorAll('.session-item').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.session-item').forEach(el => {
+    el.classList.remove('active');
+    el.removeAttribute('aria-current');
+  });
   const journalNav = document.getElementById('journal-nav');
   if (journalNav) journalNav.classList.remove('hidden-nav');
+  const storyNav = document.getElementById('story-nav');
+  if (storyNav) storyNav.classList.add('hidden-nav');
+  closeSidebarIfMobile();
 }
 
 function restoreFromHash() {
+  closeAllModals();
   const h = location.hash;
   if (/^#s\d+$/.test(h)) {
     const id = parseInt(h.slice(2));
     if (sessions.find(s => s.id === id)) { loadSession(id); return; }
+    showToast(`找不到第 ${id} 集，已為你開啟最新章節`);
+    const latest = reversedSessions().find(s => !s.placeholder) || sessions[sessions.length - 1];
+    if (latest) loadSession(latest.id);
+    return;
+  }
+  if (h.startsWith('#characters/')) {
+    let raw = '';
+    try { raw = decodeURIComponent(h.slice('#characters/'.length)); } catch { raw = h.slice('#characters/'.length); }
+    const mapped = CHAR_ROSTER[raw] || raw;
+    if (mapped) _selectedChar = mapped;
+    showView('characters', { charName: mapped || undefined });
+    return;
   }
   if (h === '#characters') { showView('characters'); return; }
   if (h === '#stats')      { showView('stats');      return; }
@@ -181,24 +421,50 @@ function restoreFromHash() {
   if (h === '#quiz')       { showView('quiz');       return; }
   if (/^#story-\d+$/.test(h)) { openStoryChapter(parseInt(h.slice(7))); return; }
   if (h === '#home')       { goHome(); return; }
-  // 預設：載入最新集
-  const first = reversedSessions().find(s => !s.placeholder) || sessions[sessions.length - 1];
-  if (first) loadSession(first.id);
+  if (h && h !== '#') {
+    showToast('找不到該頁面，已為你回到日誌');
+  }
+  // 無 hash 進站動線：
+  // 首次造訪（無已讀、無上次閱讀）→ #welcome
+  // 回訪者：最新一集未讀 → 開最新一集；否則 → 回到上次閱讀的集數與位置
+  const readSet = getReadSet();
+  const last = getLastRead();
+  const latest = reversedSessions().find(s => !s.placeholder) || sessions[sessions.length - 1];
+  if (readSet.size === 0 && !last) {
+    goHome();
+    return;
+  }
+  if (latest && !readSet.has(latest.id)) {
+    loadSession(latest.id);
+    return;
+  }
+  if (last && sessions.find(s => s.id === last.id)) {
+    loadSession(last.id, last.pct || 0);
+    return;
+  }
+  if (latest) loadSession(latest.id);
 }
 
 // ── 視圖切換 ──────────────────────────────────────────────
-function showView(view) {
+function showView(view, opts = {}) {
+  closeAllModals();
+  saveCurrentViewScroll();
   currentView = view;
-  document.querySelectorAll('.stab').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.view === view);
-  });
-  hideAllViews();
   const isJournal = view === 'journal';
   const showWelcome = isJournal && currentId === null;
+  document.body.dataset.view = showWelcome ? 'home' : view;
+  syncSidebarTabs(view);
+  hideAllViews();
   if (!showWelcome) document.getElementById('hero-band').classList.remove('hidden');
-  if (showWelcome) document.getElementById('welcome').classList.remove('hidden');
+  if (showWelcome) {
+    ensureWelcomeCoverLoaded();
+    updateWelcome();
+    document.getElementById('welcome').classList.remove('hidden');
+  }
   if (isJournal && currentId !== null) {
     document.getElementById('session-view').classList.remove('hidden');
+    const curS = sessions.find(s => s.id === currentId);
+    if (curS) updateTitle(`${curS.chapter}・${curS.title}`);
   }
   if (view === 'characters') document.getElementById('characters-view').classList.remove('hidden');
   if (view === 'stats')      document.getElementById('stats-view').classList.remove('hidden');
@@ -213,27 +479,98 @@ function showView(view) {
   if (storyNav) storyNav.classList.toggle('hidden-nav', view !== 'story');
 
   if (view === 'characters') {
-    _setHash('#characters');
-    loadData('charStats', 'roastStats', 'ffStats').then(() => renderCharacters());
+    const inner = document.getElementById('characters-inner');
+    const targetChar = opts.charName || _selectedChar || null;
+    if (targetChar) _selectedChar = targetChar;
+    _setHash(targetChar ? '#characters/' + encodeURIComponent(targetChar) : '#characters');
+    if (!inner?.children.length) renderViewLoading(inner, '載入角色檔案…');
+    loadData('charStats', 'roastStats', 'ffStats').then(res => {
+      if (currentView !== 'characters') return;
+      if (res.failed?.includes('charStats') && !(charStats.characters || []).length) {
+        renderViewError(inner, '角色資料', 'showView', ['characters']);
+        return;
+      }
+      renderCharacters(targetChar);
+      requestAnimationFrame(() => focusViewHeading('characters'));
+    });
   }
   if (view === 'stats') {
+    const inner = document.getElementById('stats-inner');
     _setHash('#stats');
-    loadData('charStats', 'roastStats', 'praiseStats', 'ffStats').then(() => renderStats());
+    if (!_statsRendered) renderViewLoading(inner, '載入統計資料…');
+    loadData('charStats', 'roastStats', 'praiseStats', 'ffStats').then(res => {
+      if (currentView !== 'stats') return;
+      if (res.failed?.length && !_statsRendered && !(charStats.characters || []).length) {
+        renderViewError(inner, '統計資料', 'showView', ['stats']);
+        return;
+      }
+      renderStats();
+      if (_viewScrollTop.stats && !opts.skipRestoreScroll) {
+        const sv = document.getElementById('stats-view');
+        if (sv) requestAnimationFrame(() => { sv.scrollTop = _viewScrollTop.stats; });
+      }
+      requestAnimationFrame(() => focusViewHeading('stats'));
+    });
   }
   if (view === 'milestones') {
+    const inner = document.getElementById('milestones-inner');
     _setHash('#milestones');
-    loadData('milestones').then(() => renderMilestones());
+    if (!_milestonesRendered) renderViewLoading(inner, '載入里程碑…');
+    loadData('milestones').then(res => {
+      if (currentView !== 'milestones') return;
+      if (res.failed?.includes('milestones') && !milestones.length) {
+        renderViewError(inner, '里程碑資料', 'showView', ['milestones']);
+        return;
+      }
+      if (!_milestonesRendered) {
+        renderMilestones();
+      } else if (_viewScrollTop.milestones) {
+        const mv = document.getElementById('milestones-view');
+        if (mv) requestAnimationFrame(() => { mv.scrollTop = _viewScrollTop.milestones; });
+      }
+      requestAnimationFrame(() => focusViewHeading('milestones'));
+    });
   }
   if (view === 'story') {
-    _setHash('#story');
-    loadData('storyData').then(() => { renderStory(); renderStoryNav(); });
+    const inner = document.getElementById('story-inner');
+    if (!opts.skipHash) _setHash('#story');
+    if (!_storyRendered) renderViewLoading(inner, '載入故事集…');
+    loadData('storyData').then(res => {
+      if (currentView !== 'story') return;
+      if (res.failed?.includes('storyData') && !(storyData.chapters || []).length) {
+        renderViewError(inner, '故事資料', 'showView', ['story']);
+        return;
+      }
+      if (!_storyRendered) {
+        renderStory();
+        renderStoryNav();
+      } else if (_viewScrollTop.story && !opts.skipRestoreScroll) {
+        const stv = document.getElementById('story-view');
+        if (stv) requestAnimationFrame(() => { stv.scrollTop = _viewScrollTop.story; });
+      }
+      applyReadSettings();
+      if (!opts.skipRestoreScroll) requestAnimationFrame(() => focusViewHeading('story'));
+    });
   }
   if (view === 'quiz') {
+    const inner = document.getElementById('quiz-inner');
     _setHash('#quiz');
+    if (!quizBank.length) renderViewLoading(inner, '載入週測題庫…');
     // 選項頭像、章名都靠 sessions（首屏已載入）；題庫首次切到週測才抓
-    loadData('quizBank').then(() => renderQuiz());
+    loadData('quizBank').then(res => {
+      if (currentView !== 'quiz') return;
+      if (res.failed?.includes('quizBank') && !quizBank.length) {
+        renderViewError(inner, '週測題庫', 'showView', ['quiz']);
+        return;
+      }
+      renderQuiz();
+      requestAnimationFrame(() => focusViewHeading('quiz'));
+    });
   }
-  if (view === 'journal')    { _setHash(currentId ? '#s' + currentId : '#home'); }
+  if (view === 'journal') {
+    _setHash(currentId ? '#s' + currentId : '#home');
+    if (!showWelcome) requestAnimationFrame(() => focusViewHeading('journal'));
+  }
 
   if (VIEW_TITLES[view]) updateTitle(VIEW_TITLES[view]);
   else if (view === 'journal' && currentId === null) updateTitle(null);
@@ -248,6 +585,55 @@ function showView(view) {
     void _targetEl.offsetHeight;
     _targetEl.style.animation = '';
   }
+  closeSidebarIfMobile();
+}
+
+// ── 跨分頁便捷跳轉 ────────────────────────────────────────
+function openCharacter(charName) {
+  const c = CHAR_ROSTER[charName] || charName;
+  if (!c) return;
+  showView('characters', { charName: c });
+}
+
+function openStatsQuotesForChar(charName, kind = 'roast') {
+  const c = CHAR_ROSTER[charName] || charName;
+  showView('stats', { skipRestoreScroll: true });
+  loadData('charStats', 'roastStats', 'praiseStats', 'ffStats').then(() => {
+    if (kind === 'praise') {
+      _praiseFilter.clear();
+      _praisePairFilter = null;
+      _praiseFilter.add(c);
+      _praiseFiltered = _praiseAll().filter(q => [...asArr(q.from), ...asArr(q.to)].includes(c));
+      _praisePage = 1;
+    } else {
+      _roastFilter.clear();
+      _roastPairFilter = null;
+      _roastFilter.add(c);
+      _roastFiltered = _roastAll().filter(q => [...asArr(q.from), ...asArr(q.to)].includes(c));
+      _roastPage = 1;
+    }
+    renderStats();
+    // 同步篩選按鈕 UI 與清單
+    if (kind === 'praise') {
+      document.querySelectorAll('.pq-filter-btn').forEach(btn => {
+        const on = _praiseFilter.has(btn.dataset.char);
+        btn.classList.toggle('active', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      document.getElementById('pq-clear-btn')?.classList.toggle('hidden', _praiseFilter.size === 0);
+      applyPraiseGrid();
+      requestAnimationFrame(() => scrollToStat('pq-section'));
+    } else {
+      document.querySelectorAll('#rq-section .rq-filter-btn').forEach(btn => {
+        const on = _roastFilter.has(btn.dataset.char);
+        btn.classList.toggle('active', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      document.getElementById('rq-clear-btn')?.classList.toggle('hidden', _roastFilter.size === 0);
+      applyRoastGrid();
+      requestAnimationFrame(() => scrollToStat('rq-section'));
+    }
+  });
 }
 
 // ── 分享本集（複製 s/{id}.html stub，讓 LINE/FB 抓到每集專屬預覽卡） ──
@@ -284,6 +670,16 @@ function markSessionRead(id) {
   set.add(id);
   try { localStorage.setItem(READ_KEY, JSON.stringify([...set])); } catch {}
   document.querySelector(`.session-item[data-id="${id}"]`)?.classList.add('read');
+  updateNavProgress();
+}
+function updateNavProgress() {
+  const el = document.getElementById('nav-progress');
+  if (!el) return;
+  const completed = sessions.filter(s => !s.placeholder);
+  if (!completed.length) { el.textContent = ''; return; }
+  const readSet = getReadSet();
+  const n = completed.filter(s => readSet.has(s.id)).length;
+  el.textContent = `已讀 ${n} / ${completed.length}`;
 }
 
 function renderSidebar() {
@@ -299,44 +695,125 @@ function renderSidebar() {
       <div class="item-title">${esc(s.title)}</div>
     </li>`
   ).join('');
+  updateNavProgress();
+}
+
+// ── 單集字數、閱讀時間與段落目錄 ──────────────────────────
+function countContentChars(items) {
+  if (!Array.isArray(items)) return 0;
+  let total = 0;
+  items.forEach(it => {
+    if (it && it.t !== 'img' && it.v) total += String(it.v).replace(/\s+/g, '').length;
+  });
+  return total;
+}
+
+function updateSessionMetaAndToc(items) {
+  const rtEl = document.getElementById('header-readtime');
+  const tocEl = document.getElementById('session-toc');
+  const listEl = document.getElementById('toc-list');
+  if (!items?.length) {
+    if (rtEl) rtEl.textContent = '';
+    if (tocEl) tocEl.classList.add('hidden');
+    return;
+  }
+  const chars = countContentChars(items);
+  const mins = Math.max(1, Math.round(chars / 400));
+  if (rtEl) rtEl.textContent = chars ? `約 ${mins} 分鐘・${chars.toLocaleString()} 字` : '';
+
+  if (tocEl && listEl) {
+    const headings = [...document.querySelectorAll('#session-body h2.section-h1, #session-body h3.section-h2')];
+    if (headings.length < 2) {
+      tocEl.classList.add('hidden');
+      tocEl.removeAttribute('open');
+      listEl.innerHTML = '';
+    } else {
+      listEl.innerHTML = headings.map((h, i) => {
+        const hid = `sec-${i}`;
+        h.id = hid;
+        const cls = h.tagName === 'H2' ? 'toc-h1' : 'toc-h2';
+        return `<li class="${cls}"><a href="#${hid}" ${act('scrollToSection', hid)}>${esc(h.textContent.trim())}</a></li>`;
+      }).join('');
+      tocEl.classList.remove('hidden');
+      tocEl.removeAttribute('open');
+    }
+  }
+}
+
+function scrollToSection(hid) {
+  const target = document.getElementById(hid);
+  const sv = document.getElementById('session-view');
+  if (!target || !sv) return;
+  const hero = document.getElementById('hero-band');
+  const offset = (hero && !hero.classList.contains('hidden') ? hero.getBoundingClientRect().height : 0) + 16;
+  const top = target.getBoundingClientRect().top - sv.getBoundingClientRect().top + sv.scrollTop - offset;
+  sv.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+}
+
+function scheduleShortReadMark(id) {
+  clearTimeout(_shortReadTimer);
+  const session = sessions.find(s => s.id === id);
+  if (!session || session.placeholder) return;
+  const view = document.getElementById('session-view');
+  if (!view) return;
+  if (view.scrollHeight <= view.clientHeight + 8) {
+    _shortReadTimer = setTimeout(() => {
+      if (currentView === 'journal' && currentId === id) markSessionRead(id);
+    }, 8000);
+  }
 }
 
 // ── 載入場次 ──────────────────────────────────────────────
-function loadSession(id) {
+function loadSession(id, restorePct = 0) {
   const session = sessions.find(s => s.id === id);
   if (!session) return;
+  closeAllModals();
+  saveCurrentViewScroll();
+  clearTimeout(_shortReadTimer);
   currentId = id;
   _setHash('#s' + id);
   updateTitle(`${session.chapter}・${session.title}`);
-  if (!session.placeholder) markSessionRead(id);
 
   // 切回日誌視圖
   currentView = 'journal';
-  document.querySelectorAll('.stab').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.view === 'journal');
-  });
+  document.body.dataset.view = 'journal';
+  syncSidebarTabs('journal');
   hideAllViews();
   document.getElementById('hero-band').classList.remove('hidden');
+  document.getElementById('journal-nav')?.classList.remove('hidden-nav');
+  document.getElementById('story-nav')?.classList.add('hidden-nav');
 
   document.querySelectorAll('.session-item').forEach(el => {
-    el.classList.toggle('active', +el.dataset.id === id);
+    const on = +el.dataset.id === id;
+    el.classList.toggle('active', on);
+    if (on) el.setAttribute('aria-current', 'true');
+    else el.removeAttribute('aria-current');
   });
   document.querySelector('.session-item.active')?.scrollIntoView({ block: 'nearest' });
 
   const view = document.getElementById('session-view');
   view.classList.add('hidden');
+  const applyScrollAndFocus = () => {
+    const maxScroll = Math.max(0, view.scrollHeight - view.clientHeight);
+    const targetTop = restorePct > 0 ? Math.round(maxScroll * restorePct) : 0;
+    view.scrollTo({ top: targetTop, behavior: 'instant' });
+    updateProgress();
+    scheduleShortReadMark(id);
+  };
   requestAnimationFrame(() => {
     view.classList.remove('hidden');
-    // 換集一律瞬間回頂；behavior:'instant' 覆蓋 CSS scroll-behavior:smooth，
-    // 避免滑過新內容才到頂的卡頓（smooth 仍保留給頁內跳轉）
-    view.scrollTo({ top: 0, behavior: 'instant' });
-    updateProgress();
+    // 換集一律瞬間回頂或還原閱讀位置；behavior:'instant' 覆蓋 CSS scroll-behavior:smooth
+    applyScrollAndFocus();
+    document.getElementById('header-title')?.focus({ preventScroll: true });
   });
 
   document.getElementById('header-chapter').textContent = session.chapter;
   document.getElementById('header-title').textContent   = session.title;
   document.getElementById('header-date').textContent    = session.dateDisplay ?? '';
+  document.getElementById('header-readtime').textContent = '';
+  document.getElementById('session-toc')?.classList.add('hidden');
   document.getElementById('share-btn')?.classList.toggle('hidden', !!session.placeholder);
+  applyReadSettings();
   updateStoryLink(id);
 
   renderAwardCard(id);
@@ -346,8 +823,10 @@ function loadSession(id) {
     body.innerHTML = '<p class="body-status">✦ 本集日誌尚待記錄… ✦</p>';
   } else if (_contentCache[id]) {
     body.innerHTML = renderContent(_contentCache[id]);
+    updateSessionMetaAndToc(_contentCache[id]);
+    if (restorePct > 0) requestAnimationFrame(applyScrollAndFocus);
   } else {
-    body.innerHTML = '<p class="body-status">✦ 載入中… ✦</p>';
+    body.innerHTML = '<p class="body-status view-loading">✦ 載入中… ✦</p>';
     // 同集去重：多次點擊只發一次請求
     _contentPromises[id] ||= fetch(dataUrl(`data/sessions/${id}.json`))
       .then(r => {
@@ -357,12 +836,16 @@ function loadSession(id) {
     _contentPromises[id]
       .then(content => {
         _contentCache[id] = content;
-        if (currentId === id) body.innerHTML = renderContent(content);
+        if (currentId === id) {
+          body.innerHTML = renderContent(content);
+          updateSessionMetaAndToc(content);
+          requestAnimationFrame(applyScrollAndFocus);
+        }
       })
       .catch(() => {
         delete _contentPromises[id];   // 失敗後允許重試
         if (currentId === id) {
-          body.innerHTML = '<p class="body-status body-status-error">⚠ 無法載入本集內容，請稍後重試</p>';
+          renderViewError(body, '本集內容', 'loadSession', [id, restorePct]);
         }
       });
   }
@@ -386,6 +869,7 @@ function loadSession(id) {
   const prog = document.getElementById('footer-progress');
   if (prog) prog.innerHTML = `${idx + 1}<span class="fp-sep"> / </span>${sessions.length}`;
 
+  if (!session.placeholder) saveLastRead(id, restorePct || 0);
   closeSidebarIfMobile();
 }
 
@@ -427,7 +911,7 @@ function renderAwardCard(sessionId) {
       <div class="aw-item">
         ${mvpChar ? awAvatar(mvpChar) : `<span class="aw-icon">${icon('trophy')}</span>`}
         <span class="aw-key">MVP</span>
-        <span class="aw-val">${esc(award.mvp)}</span>
+        <span class="aw-val">${mvpChar ? xCharBtn(mvpChar, award.mvp) : esc(award.mvp)}</span>
         ${award.mvp_reason ? `<span class="aw-sub">${esc(award.mvp_reason)}</span>` : ''}
       </div>` : '',
     award.best_quote ? `
@@ -490,7 +974,7 @@ function gotoStat(id) {
     .then(() => requestAnimationFrame(() => scrollToStat(id)));
 }
 
-// ── 閱讀進度條（rAF 節流）─────────────────────────────────
+// ── 閱讀進度條（rAF 節流）＋ 已讀判定與上次閱讀記憶 ─────────
 let _progressTick = false;
 function updateProgress() {
   if (_progressTick) return;
@@ -500,10 +984,22 @@ function updateProgress() {
     const view = document.getElementById('session-view');
     const bar  = document.getElementById('progress-bar');
     if (!view || !bar) return;
-    const pct = view.scrollHeight <= view.clientHeight
-      ? 100
-      : (view.scrollTop / (view.scrollHeight - view.clientHeight)) * 100;
-    bar.style.width = pct + '%';
+    const maxScroll = view.scrollHeight - view.clientHeight;
+    const ratio = maxScroll <= 0 ? 1 : Math.min(1, Math.max(0, view.scrollTop / maxScroll));
+    bar.style.width = (ratio * 100) + '%';
+    if (currentView === 'journal' && currentId !== null) {
+      const s = sessions.find(x => x.id === currentId);
+      if (s && !s.placeholder) {
+        if (maxScroll > 8 && (ratio >= 0.5 || view.scrollTop >= maxScroll - 8)) {
+          markSessionRead(currentId);
+        }
+        clearTimeout(_lastReadTimer);
+        const sid = currentId;
+        _lastReadTimer = setTimeout(() => {
+          if (currentView === 'journal' && currentId === sid) saveLastRead(sid, ratio);
+        }, 350);
+      }
+    }
   });
 }
 
@@ -527,8 +1023,15 @@ document.addEventListener('DOMContentLoaded', () => {
 function initBackToTop() {
   const btn = document.getElementById('back-to-top');
   if (!btn) return;
+  let tick = false;
   const handler = function() {
-    btn.classList.toggle('visible', this.scrollTop > 400);
+    const el = this;
+    if (tick) return;
+    tick = true;
+    requestAnimationFrame(() => {
+      tick = false;
+      btn.classList.toggle('visible', el.scrollTop > 400);
+    });
   };
   document.getElementById('session-view')?.addEventListener('scroll', handler, { passive: true });
   document.querySelectorAll('.content-scroll').forEach(el => el.addEventListener('scroll', handler, { passive: true }));
@@ -558,11 +1061,19 @@ function _modalOpened(overlay, label) {
   overlay.setAttribute('role', 'dialog');
   overlay.setAttribute('aria-modal', 'true');
   overlay.setAttribute('aria-label', label);
+  const app = document.getElementById('app');
+  if (app) app.inert = true;
   if (!overlay.contains(document.activeElement)) overlay._returnFocus = document.activeElement;
   overlay.querySelector(_FOCUSABLE)?.focus({ preventScroll: true });
 }
 
 function _modalClosed(overlay) {
+  const app = document.getElementById('app');
+  if (app) {
+    const others = document.querySelectorAll('.lb-open:not(.lb-closing), .rm-open:not(.rm-closing), .pm-open:not(.pm-closing), .dro-open:not(.dro-closing), .rv-open:not(.rv-closing)');
+    const stillOpen = [...others].some(el => el !== overlay);
+    if (!stillOpen) app.inert = false;
+  }
   const ret = overlay._returnFocus;
   overlay._returnFocus = null;
   if (ret && document.contains(ret)) ret.focus({ preventScroll: true });
@@ -584,9 +1095,31 @@ function initModalFocusTrap() {
 
 function initKeyboard() {
   document.addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
-    // role="button" 的非 button 元素（章節列表 li、側欄標題）：Enter / Space 觸發點擊
-    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[role="button"]:not(button)')) {
+    // 手機抽屜側欄 Esc 關閉並還原焦點到漢堡鈕
+    if (e.key === 'Escape' && !isModalOpen()) {
+      const sb = document.getElementById('sidebar');
+      if (sb?.classList.contains('open')) {
+        e.preventDefault();
+        toggleSidebar();
+        document.getElementById('sidebar-toggle')?.focus({ preventScroll: true });
+        return;
+      }
+    }
+    // 角色頁頭像按鈕左右方向鍵切換角色
+    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !isModalOpen() && e.target.closest?.('.cp-portrait-row')) {
+      const chars = charStats.characters || [];
+      const idx = chars.findIndex(c => c.char === _selectedChar);
+      const nextIdx = idx + (e.key === 'ArrowRight' ? 1 : -1);
+      if (idx >= 0 && nextIdx >= 0 && nextIdx < chars.length) {
+        e.preventDefault();
+        renderCharacters(chars[nextIdx].char, { focusBtn: true });
+      }
+      return;
+    }
+    // role="button" 的非 button 元素：Enter / Space 觸發點擊
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[role="button"]:not(button):not(a)')) {
       e.preventDefault(); e.target.click(); return;
     }
     if (isModalOpen()) return;
@@ -605,31 +1138,90 @@ function initKeyboard() {
   });
 }
 
-// ── Tooltip 系統 ──────────────────────────────────────────
+// ── Tooltip 系統（安全 textContent + 快取尺寸 + 觸控點擊固定 + 鍵盤焦點） ──
 function initTooltip() {
-  if (window.matchMedia('(hover: none)').matches) return; // 觸控裝置不啟用
+  const isTouch = window.matchMedia('(hover: none)').matches;
   const tip = document.createElement('div');
   tip.id = 'tooltip';
+  tip.setAttribute('role', 'tooltip');
   document.body.appendChild(tip);
   let active = null;
+  let pinned = false;
+  let tipW = 0, tipH = 0;
+  let moveTick = false;
+  let lastX = 0, lastY = 0;
 
-  document.addEventListener('mouseover', e => {
-    const el = e.target.closest('[data-tip]');
-    if (!el || el === active) return;
+  const showTip = el => {
     active = el;
-    tip.innerHTML = el.dataset.tip.replace(/\n/g, '<br>');
+    tip.textContent = el.dataset.tip || '';
     tip.classList.add('visible');
+    tipW = tip.offsetWidth;
+    tipH = tip.offsetHeight;
+  };
+  const hideTip = () => {
+    active = null;
+    pinned = false;
+    tip.classList.remove('visible', 'tip-pinned');
+  };
+  const placeAt = (cx, cy) => {
+    const pad = 12;
+    const x = Math.min(Math.max(pad, cx), Math.max(pad, window.innerWidth - tipW - pad));
+    const y = Math.min(Math.max(pad, cy), Math.max(pad, window.innerHeight - tipH - pad));
+    tip.style.left = x + 'px';
+    tip.style.top = y + 'px';
+  };
+
+  if (isTouch) {
+    // 觸控裝置：點擊 [data-tip] 顯示/收合，點別處或捲動關閉
+    const ensureFocusable = root => {
+      root.querySelectorAll?.('[data-tip]:not(button):not(a):not([tabindex])').forEach(el => {
+        el.setAttribute('tabindex', '0');
+      });
+    };
+    ensureFocusable(document);
+    document.addEventListener('click', e => {
+      const el = e.target.closest('[data-tip]');
+      if (!el) { if (pinned) hideTip(); return; }
+      if (pinned && active === el) { hideTip(); return; }
+      // 若本身是會導航/開彈窗的按鈕則不強行擋點擊，只顯示提示於上方
+      showTip(el);
+      pinned = true;
+      tip.classList.add('tip-pinned');
+      const r = el.getBoundingClientRect();
+      placeAt(r.left, r.bottom + 8);
+    });
+    document.addEventListener('scroll', () => { if (pinned) hideTip(); }, { capture: true, passive: true });
+  } else {
+    document.addEventListener('mouseover', e => {
+      const el = e.target.closest('[data-tip]');
+      if (!el || el === active) return;
+      showTip(el);
+    });
+    document.addEventListener('mousemove', e => {
+      if (!active || pinned) return;
+      lastX = e.clientX + 14;
+      lastY = e.clientY - 8;
+      if (moveTick) return;
+      moveTick = true;
+      requestAnimationFrame(() => {
+        moveTick = false;
+        if (active && !pinned) placeAt(lastX, lastY);
+      });
+    });
+    document.addEventListener('mouseout', e => {
+      if (active && !pinned && !active.contains(e.relatedTarget)) hideTip();
+    });
+  }
+
+  document.addEventListener('focusin', e => {
+    const el = e.target.closest?.('[data-tip]');
+    if (!el || el === active) return;
+    showTip(el);
+    const r = el.getBoundingClientRect();
+    placeAt(r.left, r.bottom + 8);
   });
-  document.addEventListener('mousemove', e => {
-    if (!active) return;
-    const x = e.clientX + 14, y = e.clientY - 8;
-    tip.style.left = Math.min(x, window.innerWidth  - tip.offsetWidth  - 12) + 'px';
-    tip.style.top  = Math.min(y, window.innerHeight - tip.offsetHeight - 12) + 'px';
-  });
-  document.addEventListener('mouseout', e => {
-    if (active && !active.contains(e.relatedTarget)) {
-      active = null; tip.classList.remove('visible');
-    }
+  document.addEventListener('focusout', e => {
+    if (active && !pinned && !active.contains(e.relatedTarget)) hideTip();
   });
 }
 
@@ -668,21 +1260,27 @@ function navigateSession(delta) {
 function toggleSidebar() {
   const sidebar  = document.getElementById('sidebar');
   const overlay  = document.getElementById('sidebar-overlay');
+  const btn      = document.getElementById('sidebar-toggle');
   const isOpen   = sidebar.classList.toggle('open');
+  btn?.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
   if (overlay) {
     overlay.style.display  = isOpen ? 'block' : 'none';
     // force reflow so opacity transition fires
     overlay.getBoundingClientRect();
     overlay.style.opacity  = isOpen ? '1' : '0';
   }
+  if (isOpen && window.innerWidth <= MOBILE_BREAKPOINT) {
+    sidebar.querySelector('#sidebar-brand, .stab')?.focus({ preventScroll: true });
+  }
 }
 
-// 手機版（與 style.css 的 720px 斷點一致）點選章節後收起側欄。
+// 平板/手機版（與 style.css 的 1023px 斷點一致）點選章節後收起側欄。
 // 用「關閉」而非 toggle：側欄已關時呼叫也不會反過來把它打開
-const MOBILE_BREAKPOINT = 720;
+const MOBILE_BREAKPOINT = 1023;
 function closeSidebarIfMobile() {
   if (window.innerWidth > MOBILE_BREAKPOINT) return;
   document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('sidebar-toggle')?.setAttribute('aria-expanded', 'false');
   const ov = document.getElementById('sidebar-overlay');
   if (ov) { ov.style.opacity = '0'; ov.style.display = 'none'; }
 }
@@ -757,17 +1355,17 @@ function renderDeathTimeline(chars) {
     const dots = Object.entries(r.bySession).map(([sid, causes]) => {
       const s = +sid;
       const tip = `第${s}集\n` + causes.map(x => '・' + x).join('\n');
-      const cap = `<span class="dtl-cap-who">${esc(r.char)}</span><span class="dtl-cap-sid">S${s}</span>` +
+      const cap = `<span class="dtl-cap-who">${xCharBtn(r.char, r.char)}</span>${xSessionBtn(s, 'S' + s, 'dtl-cap-sid')}` +
                   causes.map(x => `<span class="dtl-cap-cause">${icon('skull')} ${esc(x)}</span>`).join('');
       const multi = causes.length > 1;
-      return `<button class="swim-dot${multi ? ' swim-dot-multi' : ''}" style="left:${xOf(s).toFixed(2)}%"
+      return `<button type="button" class="swim-dot${multi ? ' swim-dot-multi' : ''}" style="left:${xOf(s).toFixed(2)}%"
                  data-tip="${esc(tip)}" data-cap="${esc(cap)}" ${act('showDeathCause')}
-                 aria-label="第${s}集陣亡">${multi ? `<span class="swim-dn">${causes.length}</span>` : ''}</button>`;
+                 aria-label="${esc(r.char)} 第${s}集陣亡 ${causes.length} 次">${multi ? `<span class="swim-dn">${causes.length}</span>` : ''}</button>`;
     }).join('');
     return `<div class="swim-lane">
         <div class="swim-name">
           <span class="swim-av av-${esc(r.char)}">${avImg(r.char)}</span>
-          <span class="swim-nm">${esc(r.char)}</span>
+          <span class="swim-nm">${xCharBtn(r.char, r.char)}</span>
           <span class="swim-badge" title="累計陣亡">${r.deaths}</span>
         </div>
         <div class="swim-track"><span class="swim-rail"></span>${dots}</div>
@@ -776,17 +1374,17 @@ function renderDeathTimeline(chars) {
 
   return `
     <div class="stats-section">
-      <div class="stats-section-title">死亡時間軸</div>
+      <h2 class="stats-section-title">死亡時間軸</h2>
       <div class="dtl-summary">
         全隊累計 <strong>${totalDeaths}</strong> 次陣亡 ·
-        最血腥 <strong>S${deadliest.sid}</strong>（${deadliest.n} 死） ·
-        最耐命 <strong>${esc(safest.char)}</strong>（${safest.deaths} 死）
+        最血腥 <strong>${xSessionBtn(deadliest.sid, 'S' + deadliest.sid)}</strong>（${deadliest.n} 死） ·
+        最耐命 <strong>${xCharBtn(safest.char, safest.char)}</strong>（${safest.deaths} 死）
       </div>
       <div class="swim swim-scroll" style="--track-min:${sids.length * 16}px">
         <div class="swim-lane swim-axis-row"><span class="swim-name"></span><div class="swim-track">${axisHtml}</div></div>
         ${lanes}
       </div>
-      <div class="dtl-caption" id="dtl-caption"><span class="dtl-cap-hint">點圓點看死因，圓點越大＝該集死越多次</span></div>
+      <div class="dtl-caption" id="dtl-caption" aria-live="polite"><span class="dtl-cap-hint">點圓點看死因，圓點越大＝該集死越多次</span></div>
     </div>`;
 }
 
@@ -801,28 +1399,11 @@ function showDeathCause(el) {
 }
 
 function renderStats() {
-  _roastFilter.clear();
-  _roastPairFilter = null;
-  _roastFiltered   = null;
-  _roastPage       = 1;
-  _roastSort = 'desc';
-  _praiseFilter.clear();
-  _praisePairFilter = null;
-  _praiseFiltered   = null;
-  _praisePage       = 1;
-  _praiseSort = 'desc';
-
   if (_statsRendered) {
-    // 再次進入統計頁：靠北、稱讚兩區的篩選／排序／頁碼一起重置，按鈕狀態與列表同步
-    const inner = document.getElementById('stats-inner');
-    inner.querySelectorAll('.rq-sort-btn').forEach(btn =>
-      btn.classList.toggle('active', btn.dataset.sort === 'desc'));
-    inner.querySelectorAll('.rq-filter-btn').forEach(b => b.classList.remove('active'));
-    inner.querySelector('#rq-clear-btn')?.classList.add('hidden');
-    inner.querySelector('#pq-clear-btn')?.classList.add('hidden');
-    inner.querySelectorAll('.rg-arrow-group.rg-active').forEach(el => el.classList.remove('rg-active'));
+    // 再次進入統計頁：保留既有篩選、排序與頁碼，只確保按鈕狀態與列表同步
     applyRoastGrid();
     applyPraiseGrid();
+    requestAnimationFrame(() => updateStatsJumpnavState());
     return;
   }
 
@@ -831,6 +1412,10 @@ function renderStats() {
   if (!base) { inner.innerHTML = '<p class="empty-note">尚無資料</p>'; return; }
 
   const chars = charStats.characters || [];
+  if (!chars.length) {
+    renderViewError(inner, '統計資料', 'showView', ['stats']);
+    return;
+  }
 
   // 死亡卡（依死亡次數降序）
   const byDeaths = chars.slice().sort((a, b) => b.deaths - a.deaths);
@@ -845,7 +1430,7 @@ function renderStats() {
           ${avImg(c.char)}
         </div>
         <div class="dc-name-wrap">
-          <span class="dc-char">${esc(c.char)}</span>
+          <span class="dc-char">${xCharBtn(c.char, c.char)}</span>
           <span class="dc-player">${esc(c.player)}</span>
         </div>
         <div class="dc-skull">${icon('skull')}</div>
@@ -884,7 +1469,7 @@ function renderStats() {
         </div>
         <div class="dr-rank">${medal || (rank + 1)}</div>
         <div class="dr-name">
-          <span class="dr-char">${esc(c.char)}</span>
+          <span class="dr-char">${xCharBtn(c.char, c.char)}</span>
           <span class="dr-player">${esc(c.player)}</span>
         </div>
         <div class="dr-record">
@@ -928,13 +1513,13 @@ function renderStats() {
     const cells = chars.map(colC => {
       if (rowC.char === colC.char) return `<td class="mm-self"></td>`;
       const rec = mmMap[rowC.char]?.[colC.char];
-      const rvOnclick = `${act('openRivalryPoster', rowC.char, colC.char)} style="cursor:pointer"`;
-      if (!rec) return `<td class="mm-empty" data-tip="${esc(rowC.char)} vs ${esc(colC.char)}&#10;無正式對戰記錄&#10;點擊查看宿敵海報" ${rvOnclick}>—</td>`;
+      const rvAct = `${act('openRivalryPoster', rowC.char, colC.char)} style="cursor:pointer" tabindex="0" role="button"`;
+      if (!rec) return `<td class="mm-empty" data-tip="${esc(rowC.char)} vs ${esc(colC.char)}&#10;無正式對戰記錄&#10;點擊查看宿敵海報" aria-label="${esc(rowC.char)} 對 ${esc(colC.char)}，無正式對戰記錄，開啟宿敵海報" ${rvAct}>—</td>`;
       const cls = rec.w > rec.l ? 'mm-win' : rec.l > rec.w ? 'mm-lose' : 'mm-even';
       const decisive = rec.w + rec.l;
       const pct = decisive ? Math.round(rec.w / decisive * 100) : 0;
       const tip = `${esc(rowC.char)} vs ${esc(colC.char)}&#10;${rec.w}勝 ${rec.l}敗${rec.d ? ` ${rec.d}平` : ''}&#10;勝率 ${pct}%（勝/決定局）&#10;點擊查看宿敵海報`;
-      return `<td class="mm-cell ${cls}" data-tip="${tip}" ${rvOnclick}>
+      return `<td class="mm-cell ${cls}" data-tip="${tip}" aria-label="${esc(rowC.char)} 對 ${esc(colC.char)}：${rec.w}勝 ${rec.l}敗${rec.d ? ` ${rec.d}平` : ''}，開啟宿敵海報" ${rvAct}>
         <span class="mm-w">${rec.w}</span><span class="mm-sep">/</span><span class="mm-l">${rec.l}</span>${rec.d > 0 ? `<span class="mm-d">${rec.d}平</span>` : ''}
       </td>`;
     }).join('');
@@ -944,15 +1529,15 @@ function renderStats() {
           ${avImg(rowC.char)}
         </div>
         <div class="mm-rnames">
-          <span class="mm-rchar">${esc(rowC.char)}</span>
+          <span class="mm-rchar">${xCharBtn(rowC.char, rowC.char)}</span>
           <span class="mm-rplayer">${esc(rowC.player)}</span>
         </div>
       </th>${cells}</tr>`;
   }).join('');
 
   const matchupGrid = matchupData.length ? `
-      <div class="stats-section-title" style="margin-top:1.5rem">對戰組合戰績</div>
-      <div class="matchup-note-row">↓ 列 = 攻方視角 &nbsp;·&nbsp; 格內：<span class="mm-w-ex">勝</span> / <span class="mm-l-ex">敗</span> &nbsp;·&nbsp; hover 查看詳情</div>
+      <h2 class="stats-section-title" style="margin-top:1.5rem">對戰組合戰績</h2>
+      <div class="matchup-note-row">↓ 列 = 攻方視角 &nbsp;·&nbsp; 格內：<span class="mm-w-ex">勝</span> / <span class="mm-l-ex">敗</span> &nbsp;·&nbsp; 點選格子查看詳情與宿敵海報</div>
       <div class="matchup-wrap">
         <table class="matchup-matrix">
           <thead><tr><th class="mm-corner">vs</th>${mmHeaders}</tr></thead>
@@ -981,7 +1566,7 @@ function renderStats() {
         </div>
         <div class="dr-rank">${medal || (rank + 1)}</div>
         <div class="dr-name">
-          <span class="dr-char">${esc(c.char)}</span>
+          <span class="dr-char">${xCharBtn(c.char, c.char)}</span>
           <span class="dr-player">${esc(c.player)}</span>
         </div>
         <div class="dr-record"></div>
@@ -996,7 +1581,7 @@ function renderStats() {
 
   inner.innerHTML = `
     <div class="sub-header">
-      <div class="sub-rule"><span class="rule-line"></span><span class="sub-title">冒 險 統 計</span><span class="rule-line"></span></div>
+      <div class="sub-rule"><span class="rule-line"></span><h1 class="sub-title">冒 險 統 計</h1><span class="rule-line"></span></div>
     </div>
 
     <nav class="stats-jumpnav" aria-label="統計區塊">
@@ -1009,7 +1594,7 @@ function renderStats() {
         ['stat-praise', 'star', '稱讚'],
         ['stat-activity', 'trend', '活躍度'],
       ].filter(Boolean).map(([id, ic, label]) =>
-        `<button class="sjn-btn" data-target="${id}" ${act('scrollToStat', id)}>${icon(ic)} ${label}</button>`).join('')}
+        `<button type="button" class="sjn-btn" data-target="${id}" ${act('scrollToStat', id)}>${icon(ic)} ${label}</button>`).join('')}
     </nav>
 
     <div class="hero-stats-row">
@@ -1029,8 +1614,8 @@ function renderStats() {
     <div class="stat-group" id="stat-death">
       <div class="stats-section">
         <div class="stats-section-title-row">
-          <div class="stats-section-title">各角色死亡次數</div>
-          <button class="dro-trigger" ${act('openDeathRoulette')} title="隨機抽一句死法">${icon('wheel')} 死法輪盤</button>
+          <h2 class="stats-section-title">各角色死亡次數</h2>
+          <button type="button" class="dro-trigger" ${act('openDeathRoulette')} title="隨機抽一句死法">${icon('wheel')} 死法輪盤</button>
         </div>
         <div class="death-grid">${deathCards}</div>
       </div>
@@ -1040,7 +1625,7 @@ function renderStats() {
 
     <div class="stat-group" id="stat-mvp">
       <div class="stats-section">
-        <div class="stats-section-title">各集 MVP 獲選次數</div>
+        <h2 class="stats-section-title">各集 MVP 獲選次數</h2>
         <div class="duel-board">${mvpRows}</div>
       </div>
     </div>
@@ -1048,7 +1633,7 @@ function renderStats() {
     ${duelRows ? `
     <div class="stat-group" id="stat-duel">
       <div class="stats-section">
-        <div class="stats-section-title">決鬥戰績排行</div>
+        <h2 class="stats-section-title">決鬥戰績排行</h2>
         <div class="duel-board">${duelRows}</div>
         <div class="duel-bar-legend">
           <span class="dbl-dot dbl-w"></span>勝
@@ -1075,6 +1660,7 @@ function renderStats() {
   _statsRendered = true;
   requestAnimationFrame(() => {
     initStatsAnimations(inner); ffInit(); initStatsScrollSpy(inner);
+    initStatsJumpnavOverflow(inner);
     // 對戰組合表超出寬度時加右緣淡出提示；捲到最右就拿掉
     inner.querySelectorAll('.matchup-wrap').forEach(w => {
       const upd = () => w.classList.toggle('is-scrollable', w.scrollWidth - w.clientWidth - w.scrollLeft > 4);
@@ -1082,6 +1668,32 @@ function renderStats() {
       w.addEventListener('scroll', upd, { passive: true });
     });
   });
+}
+
+let _jumpnavResizeBound = false;
+function updateStatsJumpnavState() {
+  const nav = document.querySelector('#stats-inner .stats-jumpnav');
+  if (!nav) return;
+  const scrollable = nav.scrollWidth > nav.clientWidth + 2;
+  const atEnd = !scrollable || (nav.scrollWidth - nav.clientWidth - nav.scrollLeft <= 4);
+  nav.classList.toggle('is-scrollable', scrollable);
+  nav.classList.toggle('at-end', atEnd);
+}
+function initStatsJumpnavOverflow(inner) {
+  const nav = inner?.querySelector('.stats-jumpnav');
+  if (!nav) return;
+  let tick = false;
+  const upd = () => {
+    if (tick) return;
+    tick = true;
+    requestAnimationFrame(() => { tick = false; updateStatsJumpnavState(); });
+  };
+  updateStatsJumpnavState();
+  nav.addEventListener('scroll', upd, { passive: true });
+  if (!_jumpnavResizeBound) {
+    _jumpnavResizeBound = true;
+    window.addEventListener('resize', upd, { passive: true });
+  }
 }
 
 // 統計頁跳轉列（sticky）標示目前所在區塊
@@ -1113,10 +1725,24 @@ function initStatsScrollSpy(inner) {
 // 統計頁動畫
 // ══════════════════════════════════════════════════════════
 function initStatsAnimations(container) {
-  // 數字 count-up 和頂部英雄區：立即觸發
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // 數字 count-up 和頂部英雄區：減少動態時直接顯示終值
   container.querySelectorAll('.hero-num[data-count]').forEach(el => {
-    countUp(el, parseInt(el.dataset.count), 800);
+    const target = parseInt(el.dataset.count);
+    if (reduceMotion) el.textContent = String(target);
+    else countUp(el, target, 800);
   });
+
+  if (reduceMotion) {
+    container.querySelectorAll('[data-w]').forEach(el => {
+      el.style.width = el.dataset.w;
+      el.style.setProperty('--bar-w', el.dataset.w);
+    });
+    container.querySelectorAll('.rg-arrow').forEach(path => {
+      path.setAttribute('marker-end', 'url(#rg-ah)');
+    });
+    return;
+  }
 
   // 死亡卡 / 友軍卡 stagger fade-in：立即觸發
   container.querySelectorAll('.death-card, .ff-card').forEach((el, i) => {
@@ -1143,7 +1769,7 @@ function initStatsAnimations(container) {
 
   // Arrow draw animation: set initial hidden state, then animate on scroll-into-view
   container.querySelectorAll('.rg-arrow').forEach(path => {
-    const len = path.getTotalLength();
+    const len = path.getTotalLength?.() || 0;
     path.style.strokeDasharray = `${len}`;
     path.style.strokeDashoffset = `${len}`;
   });
@@ -1176,6 +1802,10 @@ function initStatsAnimations(container) {
 }
 
 function countUp(el, target, duration) {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    el.textContent = String(target);
+    return;
+  }
   const start = performance.now();
   function step(now) {
     const t = Math.min((now - start) / duration, 1);
@@ -1227,7 +1857,7 @@ function renderFriendlyFire() {
   const victimRows = victimSorted.map(c => miniBar(c, victimCount[c], maxVictim, false)).join('');
 
   const pills = ['全部', ...CHAR_ORDER].map(c =>
-    `<button class="ff-pill${c === '全部' ? ' ff-pill-active' : ''}" data-ff-filter="${esc(c)}" ${act('ffSetFilter', c)}>${esc(c)}</button>`
+    `<button type="button" class="ff-pill${c === '全部' ? ' ff-pill-active' : ''}" data-ff-filter="${esc(c)}" aria-pressed="${c === '全部' ? 'true' : 'false'}" ${act('ffSetFilter', c)}>${esc(c)}</button>`
   ).join('');
 
   const cards = incidents.map((inc, idx) => {
@@ -1238,23 +1868,23 @@ function renderFriendlyFire() {
       <div class="ff-head">
         <span class="ff-who" title="兇手">
           <span class="ff-av av-${esc(inc.perp)}">${avImg(inc.perp)}</span>
-          <span class="ff-name ff-perp">${esc(inc.perp)}</span>
+          <span class="ff-name ff-perp">${xCharBtn(inc.perp, inc.perp)}</span>
         </span>
         <span class="ff-arrow" aria-label="傷到">→</span>
         <span class="ff-who" title="受害者">
           <span class="ff-av av-${esc(inc.victim)}">${avImg(inc.victim)}</span>
-          <span class="ff-name ff-victim">${esc(inc.victim)}</span>
+          <span class="ff-name ff-victim">${xCharBtn(inc.victim, inc.victim)}</span>
         </span>
         <span class="ff-method">${esc(inc.method)}</span>
       </div>
-      <div class="ff-chapter">${esc(epLabel)}</div>
+      <div class="ff-chapter">${xSessionBtn(inc.session, epLabel)}</div>
       <p class="ff-desc">${esc(inc.desc)}</p>
     </div>`;
   }).join('');
 
   return `
     <div class="stats-section" id="stat-ff">
-      <div class="stats-section-title">${icon('flame')} 友軍傷害榜</div>
+      <h2 class="stats-section-title">${icon('flame')} 友軍傷害榜</h2>
       <div class="ff-ranking">
         <div class="ff-ranking-col">
           <div class="ff-ranking-label">最愛打人</div>
@@ -1268,12 +1898,12 @@ function renderFriendlyFire() {
       <div class="ff-toolbar">
         <div class="ff-pills">${pills}</div>
         <div class="ff-sort">
-          <button class="ff-sort-btn ff-sort-active" data-ff-sort="desc" ${act('ffSetSort', 'desc')}>最新</button>
-          <button class="ff-sort-btn" data-ff-sort="asc"  ${act('ffSetSort', 'asc')}>最舊</button>
+          <button type="button" class="ff-sort-btn ff-sort-active" data-ff-sort="desc" aria-pressed="true" ${act('ffSetSort', 'desc')}>最新</button>
+          <button type="button" class="ff-sort-btn" data-ff-sort="asc" aria-pressed="false" ${act('ffSetSort', 'asc')}>最舊</button>
         </div>
       </div>
       <div class="ff-list" id="ff-list">${cards}</div>
-      <button class="ff-expand-btn" id="ff-expand-btn" ${act('ffExpand')} style="display:none">查看全部 <span id="ff-hidden-count"></span> 筆</button>
+      <button type="button" class="ff-expand-btn" id="ff-expand-btn" aria-expanded="false" ${act('ffExpand')} style="display:none">查看全部 <span id="ff-hidden-count"></span> 筆</button>
     </div>`;
 }
 
@@ -1281,24 +1911,28 @@ const FF_PREVIEW = 6;
 
 function ffSetFilter(char) {
   _ffFilter = char;
-  document.querySelectorAll('.ff-pill').forEach(p =>
-    p.classList.toggle('ff-pill-active', p.dataset.ffFilter === char)
-  );
+  document.querySelectorAll('.ff-pill').forEach(p => {
+    const on = p.dataset.ffFilter === char;
+    p.classList.toggle('ff-pill-active', on);
+    p.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
   _ffApply(false);
 }
 
 function ffSetSort(dir) {
   _ffSort = dir;
-  document.querySelectorAll('.ff-sort-btn').forEach(b =>
-    b.classList.toggle('ff-sort-active', b.dataset.ffSort === dir)
-  );
+  document.querySelectorAll('.ff-sort-btn').forEach(b => {
+    const on = b.dataset.ffSort === dir;
+    b.classList.toggle('ff-sort-active', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
   _ffApply(false);
 }
 
 function ffExpand() {
   _ffApply(true);
   const btn = document.getElementById('ff-expand-btn');
-  if (btn) btn.style.display = 'none';
+  if (btn) { btn.style.display = 'none'; btn.setAttribute('aria-expanded', 'true'); }
 }
 
 function _ffApply(expanded) {
@@ -1372,7 +2006,7 @@ function renderMatchupSplits(matchupData) {
       </div>`;
   }).join('');
   return `
-      <div class="stats-section-title">對戰勝率一覽</div>
+      <h2 class="stats-section-title">對戰勝率一覽</h2>
       <div class="msp-board">${pairs}</div>
       <p class="duel-note">綠色條 = 左方勝場比例；底色 = 右方勝場</p>`;
 }
@@ -1422,7 +2056,9 @@ function setRoastSort(mode) {
   _roastSort = mode;
   // 稱讚區按鈕也帶 rq-* class（共用樣式），選取一律限定在靠北區，避免兩區互相干擾
   document.querySelectorAll('#rq-section .rq-sort-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.sort === mode);
+    const on = btn.dataset.sort === mode;
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
   _roastPage = 1;
   applyRoastGrid();
@@ -1471,7 +2107,10 @@ function clearRoastFilter() {
   _roastPairFilter = null;
   _roastFiltered   = null;
   _roastPage       = 1;
-  document.querySelectorAll('#rq-section .rq-filter-btn').forEach(btn => btn.classList.remove('active'));
+  document.querySelectorAll('#rq-section .rq-filter-btn').forEach(btn => {
+    btn.classList.remove('active');
+    btn.setAttribute('aria-pressed', 'false');
+  });
   document.querySelectorAll('.rg-arrow-group.rg-active').forEach(el => el.classList.remove('rg-active'));
   const clearBtn = document.getElementById('rq-clear-btn');
   if (clearBtn) clearBtn.classList.add('hidden');
@@ -1489,7 +2128,9 @@ function filterRoastQuotes(charName) {
   }
 
   document.querySelectorAll('#rq-section .rq-filter-btn').forEach(btn => {
-    btn.classList.toggle('active', _roastFilter.has(btn.dataset.char));
+    const on = _roastFilter.has(btn.dataset.char);
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
 
   const clearBtn = document.getElementById('rq-clear-btn');
@@ -1584,7 +2225,7 @@ function openQuoteModal(kind, q) {
       <div class="${pfx}-av av-${esc(c)}">
         ${avImg(c, 64, true)}
       </div>`).join('');
-    const names = chars.map(c => `<span>${esc(c)}</span>`).join('、');
+    const names = chars.map(c => xCharBtn(c, c)).join('、');
     return `
       <div class="${pfx}-char-block">
         <div class="${pfx}-char-label">${label}</div>
@@ -1600,7 +2241,7 @@ function openQuoteModal(kind, q) {
       <span class="${pfx}-arrow">${arrow}</span>
       ${charBlock(tos, toLabel)}
     </div>
-    <div class="${pfx}-ep-title">${esc(epTitle)}</div>`;
+    <div class="${pfx}-ep-title">${xSessionBtn(q.session, epTitle)}</div>`;
 
   document.getElementById(`${pfx}-quote`).textContent = q.quote ? `「${q.quote}」` : '';
   document.getElementById(`${pfx}-desc`).textContent  = q.desc || '';
@@ -1622,13 +2263,26 @@ function closeQuoteModal(kind) {
 }
 
 // 彈窗淡出結束才移除 open。淡出途中若又被打開（closing 已被拿掉），就不要關。
+// 避免重複掛載監聽器，並加 setTimeout 備援（reduce-motion 或無 transition 時也能確實關閉）。
 function _afterClose(overlay, pfx) {
-  const onEnd = e => {
-    if (e.target !== overlay) return;
-    overlay.removeEventListener('transitionend', onEnd);
-    if (overlay.classList.contains(`${pfx}-closing`)) overlay.classList.remove(`${pfx}-open`, `${pfx}-closing`);
+  if (overlay._closeEnd) {
+    overlay.removeEventListener('transitionend', overlay._closeEnd);
+    overlay._closeEnd = null;
+  }
+  clearTimeout(overlay._closeTimer);
+  const finish = () => {
+    if (overlay._closeEnd) {
+      overlay.removeEventListener('transitionend', overlay._closeEnd);
+      overlay._closeEnd = null;
+    }
+    clearTimeout(overlay._closeTimer);
+    if (overlay.classList.contains(`${pfx}-closing`)) {
+      overlay.classList.remove(`${pfx}-open`, `${pfx}-closing`);
+    }
   };
-  overlay.addEventListener('transitionend', onEnd);
+  overlay._closeEnd = e => { if (e.target === overlay) finish(); };
+  overlay.addEventListener('transitionend', overlay._closeEnd);
+  overlay._closeTimer = setTimeout(finish, 450);
 }
 
 // ── 死法輪盤 Modal（角色 death_notes 隨機抽一句，真圓盤旋轉） ──
@@ -1649,7 +2303,31 @@ function charColor(c, variant = '') {
 let _droActivePool   = [];   // 目前輪盤上的 note 陣列（依角色分組，決定弧段大小）
 let _droCumulative   = 0;    // 累計旋轉角度（只增不減，避免視覺倒轉）
 let _droSpinning     = false;
+let _droSpinTimer    = null;
+let _droSpinEnd      = null;
 const _droEscHandler = e => { if (e.key === 'Escape') closeDeathRoulette(); };
+
+// ── Canvas 分享卡統一配色與外框常數（contract.md） ──────────
+const SHARE_THEME = {
+  bg:     '#f5ecd8',   // --parchment
+  border: '#d9c490',   // --parchment-dk
+  rule:   '#e2d6b4',
+  ink:    '#180e04',   // --ink
+  mute:   '#674b2d',   // --ink-light
+  accent: '#7a1515',   // --crimson
+  font:   '"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif',
+  footer: '前進柏德之門・冒險日誌　deromanx.github.io/bg3-journal',
+};
+function _drawShareFrame(ctx, w, h) {
+  ctx.fillStyle = SHARE_THEME.bg;
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = SHARE_THEME.border;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(1, 1, w - 2, h - 2);
+  ctx.strokeStyle = SHARE_THEME.rule;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(14, 14, w - 28, h - 28);
+}
 
 // death_notes 原始格式為「第N集 死因描述」，拆出集數以便對照 sessions；
 // 若該角色同一集有決鬥花絮（duels.highlights），一併附上作為更詳細的情境描述
@@ -1757,8 +2435,8 @@ function _droInit() {
         </div>
         <div class="dro-wheel-burst" id="dro-wheel-burst"></div>
       </div>
-      <div class="dro-result" id="dro-result">
-        <div class="dro-result-hint">選好對象後轉動輪盤</div>
+      <div class="dro-result" id="dro-result" aria-live="polite">
+        <div class="dro-result-hint">轉動輪盤，看看誰又死了</div>
       </div>
       <div class="dro-actions">
         <button class="dro-btn" id="dro-spin-btn" ${act('spinDeathRoulette')}>${icon('wheel')} 轉動輪盤</button>
@@ -1783,6 +2461,17 @@ function openDeathRoulette() {
 function closeDeathRoulette() {
   const overlay = document.getElementById('dro-overlay');
   if (!overlay) return;
+  const wheel = document.getElementById('dro-wheel');
+  const btn = document.getElementById('dro-spin-btn');
+  if (_droSpinEnd && wheel) {
+    wheel.removeEventListener('transitionend', _droSpinEnd);
+    _droSpinEnd = null;
+  }
+  clearTimeout(_droSpinTimer);
+  _droSpinTimer = null;
+  _droSpinning = false;
+  wheel?.classList.remove('dro-blurring');
+  if (btn) btn.disabled = !_droActivePool.length;
   document.removeEventListener('keydown', _droEscHandler);
   _modalClosed(overlay);
   overlay.classList.add('dro-closing');
@@ -1812,6 +2501,13 @@ function spinDeathRoulette() {
   _droCumulative += extraSpins * 360 + deltaForward;
 
   const reveal = () => {
+    if (_droSpinEnd && wheel) {
+      wheel.removeEventListener('transitionend', _droSpinEnd);
+      _droSpinEnd = null;
+    }
+    clearTimeout(_droSpinTimer);
+    _droSpinTimer = null;
+    if (!_droSpinning) return;
     const r = pool[targetIdx];
     const color = charColor(r.char);
     const sRef = r.sid ? sessions.find(s => s.id === r.sid) : null;
@@ -1859,11 +2555,13 @@ function spinDeathRoulette() {
     return;
   }
   wheel.style.transform = `rotate(${_droCumulative}deg)`;
-  wheel.addEventListener('transitionend', function onEnd(e) {
+  _droSpinEnd = e => {
     if (e.target !== wheel || e.propertyName !== 'transform') return;
-    wheel.removeEventListener('transitionend', onEnd);
     reveal();
-  });
+  };
+  wheel.addEventListener('transitionend', _droSpinEnd);
+  // 保護閥：若 transitionend 因視窗切換/樣式異常未觸發，最多 6 秒強制揭曉解鎖
+  _droSpinTimer = setTimeout(reveal, 6000);
 }
 
 // ── 宿敵對戰海報 Modal ────────────────────────────────────────
@@ -1939,7 +2637,7 @@ function openRivalryPoster(charA, charB) {
   const hlHtml = highlights.length
     ? highlights.slice(0, 3).map(h => `
         <div class="rv-hl-entry">
-          <span class="rv-hl-sid">S${h.session_id}</span>${esc(h.text)}
+          ${xSessionBtn(h.session_id, 'S' + h.session_id, 'rv-hl-sid')}${esc(h.text)}
         </div>`).join('')
     : `<div class="rv-hl-empty">尚無兩人正式對戰的詳細記錄</div>`;
 
@@ -1977,8 +2675,8 @@ async function _rvRenderBlob(data) {
   const chars = charStats.characters || [];
   const ca = chars.find(c => c.char === charA);
   const cb = chars.find(c => c.char === charB);
-  const FONT = '"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
-  const accent = '#a6492f';
+  const FONT = SHARE_THEME.font;
+  const accent = SHARE_THEME.accent;
 
   const P = 46, W = 680, innerW = W - 2 * P;
   const AV = 96, AVR = AV / 2;
@@ -2004,8 +2702,7 @@ async function _rvRenderBlob(data) {
   const ctx = cv.getContext('2d');
   ctx.scale(SCALE, SCALE);
   ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = '#f6efdd'; ctx.fillRect(0, 0, side, side);
-  ctx.strokeStyle = '#d9c89b'; ctx.lineWidth = 2; ctx.strokeRect(1, 1, side - 2, side - 2);
+  _drawShareFrame(ctx, side, side);
   ctx.translate(OX, OY);
 
   let y = P;
@@ -2028,38 +2725,38 @@ async function _rvRenderBlob(data) {
     }
     ctx.beginPath(); ctx.arc(cx, avCY, AVR, 0, Math.PI * 2);
     ctx.lineWidth = 2.5; ctx.strokeStyle = accent; ctx.stroke();
-    ctx.fillStyle = '#3a3226'; ctx.font = `bold 19px ${FONT}`; ctx.textAlign = 'center';
+    ctx.fillStyle = SHARE_THEME.ink; ctx.font = `bold 19px ${FONT}`; ctx.textAlign = 'center';
     ctx.fillText(c.char, cx, avCY + AVR + 24);
-    ctx.fillStyle = '#8a7d63'; ctx.font = `14px ${FONT}`;
+    ctx.fillStyle = SHARE_THEME.mute; ctx.font = `14px ${FONT}`;
     ctx.fillText(c.player, cx, avCY + AVR + 42);
     ctx.fillStyle = accent; ctx.font = `bold 30px ${FONT}`;
     ctx.fillText(String(score), cx, avCY + AVR + 74);
   };
   await drawSide(ca, P + colW / 2, rec.w);
-  ctx.fillStyle = '#3a3226'; ctx.font = `bold 24px ${FONT}`; ctx.textAlign = 'center';
+  ctx.fillStyle = SHARE_THEME.ink; ctx.font = `bold 24px ${FONT}`; ctx.textAlign = 'center';
   ctx.fillText('VS', P + colW * 1.5, avCY + 8);
   await drawSide(cb, P + colW * 2.5, rec.l);
   y += AV + 16 + 22 + 20;
 
   if (rec.d > 0) {
-    ctx.fillStyle = '#8a7d63'; ctx.font = `14px ${FONT}`; ctx.textAlign = 'center';
+    ctx.fillStyle = SHARE_THEME.mute; ctx.font = `14px ${FONT}`; ctx.textAlign = 'center';
     ctx.fillText(`另有 ${rec.d} 場平手`, W / 2, y); y += 18;
   }
   y += 12;
 
   if (hlLines.length) {
-    ctx.strokeStyle = '#e2d6b4'; ctx.lineWidth = 1;
+    ctx.strokeStyle = SHARE_THEME.rule; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(P, y); ctx.lineTo(W - P, y); ctx.stroke(); y += 1 + 22;
-    ctx.fillStyle = '#3a3226'; ctx.font = `19px ${FONT}`; ctx.textAlign = 'left';
+    ctx.fillStyle = SHARE_THEME.ink; ctx.font = `19px ${FONT}`; ctx.textAlign = 'left';
     for (const ln of hlLines) { ctx.fillText(ln, P, y + 19); y += LH_HL; }
     y += 6;
   }
 
   y += 22;
-  ctx.strokeStyle = '#e2d6b4'; ctx.lineWidth = 1;
+  ctx.strokeStyle = SHARE_THEME.rule; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(P, y); ctx.lineTo(W - P, y); ctx.stroke(); y += 1 + 22;
-  ctx.fillStyle = '#8a7d63'; ctx.font = `15px ${FONT}`; ctx.textAlign = 'center';
-  ctx.fillText('柏德之門 3 跑團日誌', W / 2, y + 15);
+  ctx.fillStyle = SHARE_THEME.mute; ctx.font = `15px ${FONT}`; ctx.textAlign = 'center';
+  ctx.fillText(SHARE_THEME.footer, W / 2, y + 15);
 
   return await new Promise(res => cv.toBlob(res, 'image/png'));
 }
@@ -2068,8 +2765,8 @@ async function copyRivalryImage() {
   const data = _rvCurrent;
   if (!data) return;
   const btn = document.querySelector('#rv-overlay .qm-copy');
-  const orig = btn ? btn.textContent : '';
-  const reset = () => { if (btn) setTimeout(() => { btn.disabled = false; btn.textContent = orig; }, 1800); };
+  const origHtml = btn ? btn.innerHTML : '';
+  const reset = () => { if (btn) setTimeout(() => { btn.disabled = false; btn.innerHTML = origHtml; }, 1800); };
   if (btn) { btn.disabled = true; btn.textContent = '產生中…'; }
 
   const blobP = _rvRenderBlob(data).then(b => {
@@ -2092,7 +2789,7 @@ async function copyRivalryImage() {
     const a = document.createElement('a');
     a.href = url; a.download = `宿敵對戰-${data.charA}-vs-${data.charB}.png`;
     document.body.appendChild(a); a.click(); a.remove();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     if (btn) btn.textContent = '✓ 已下載';
   } catch (_) {
     if (btn) btn.textContent = '✗ 失敗';
@@ -2104,29 +2801,40 @@ async function copyRivalryImage() {
 // 事件委派：點 session 內文插圖即放大檢視。一個監聽器涵蓋所有
 // 現有與未來載入的插圖，不需逐圖綁定。
 // 開啟後可在同一集插圖間切換：← → 鍵、左右按鈕、觸控左右滑。
-let _lbImgs = [], _lbIdx = 0, _lbTouchX = null, _lbTouchY = null;
+let _lbImgs = [], _lbIdx = 0, _lbStartIdx = 0, _lbTouchX = null, _lbTouchY = null;
 
 function initLightbox() {
   const el = document.createElement('div');
   el.id = 'lb-overlay';
   el.className = 'lb-overlay';
   el.innerHTML = `
-    <button class="lb-close" aria-label="關閉 (Esc)">✕</button>
-    <button class="lb-nav lb-prev" aria-label="上一張 (←)">‹</button>
-    <img class="lb-img" id="lb-img" alt="">
-    <button class="lb-nav lb-next" aria-label="下一張 (→)">›</button>
+    <button type="button" class="lb-close" aria-label="關閉 (Esc)">✕</button>
+    <button type="button" class="lb-nav lb-prev" aria-label="上一張 (←)">‹</button>
+    <div class="lb-stage" id="lb-stage">
+      <img class="lb-img" id="lb-img" alt="">
+    </div>
+    <button type="button" class="lb-nav lb-next" aria-label="下一張 (→)">›</button>
     <div class="lb-counter" id="lb-counter" aria-live="polite"></div>`;
-  // 點背景、圖片、關閉鈕都關閉；左右按鈕只切換
+  // 點背景或關閉鈕關閉；點圖片切換放大；左右按鈕只切換
   el.addEventListener('click', e => {
     const nav = e.target.closest('.lb-nav');
     if (nav) { lightboxStep(nav.classList.contains('lb-prev') ? -1 : 1); return; }
-    closeLightbox();
+    if (e.target.id === 'lb-img') {
+      e.target.classList.toggle('zoomed');
+      return;
+    }
+    if (e.target.closest('.lb-close') || e.target === el || e.target.id === 'lb-stage') {
+      closeLightbox();
+    }
   });
   el.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1) { _lbTouchX = null; return; }
     _lbTouchX = e.touches[0].clientX; _lbTouchY = e.touches[0].clientY;
   }, { passive: true });
+  el.addEventListener('touchcancel', () => { _lbTouchX = null; _lbTouchY = null; }, { passive: true });
   el.addEventListener('touchend', e => {
     if (_lbTouchX === null) return;
+    if (e.touches.length > 0) { _lbTouchX = null; return; }
     const dx = e.changedTouches[0].clientX - _lbTouchX;
     const dy = e.changedTouches[0].clientY - _lbTouchY;
     _lbTouchX = null;
@@ -2148,6 +2856,7 @@ function openLightbox(imgEl) {
   if (!overlay) return;
   _lbImgs = [...document.querySelectorAll('#session-body .session-img img')];
   _lbIdx = Math.max(0, _lbImgs.indexOf(imgEl));
+  _lbStartIdx = _lbIdx;
   overlay.classList.toggle('lb-single', _lbImgs.length < 2);
   _lbShow();
   overlay.classList.add('lb-open');
@@ -2159,6 +2868,7 @@ function _lbShow() {
   const src = _lbImgs[_lbIdx];
   if (!src) return;
   const img = document.getElementById('lb-img');
+  img.classList.remove('zoomed');
   img.src = src.src;
   img.alt = src.alt || '';
   document.getElementById('lb-counter').textContent =
@@ -2175,11 +2885,12 @@ function closeLightbox() {
   const overlay = document.getElementById('lb-overlay');
   if (!overlay) return;
   document.removeEventListener('keydown', _lbKey);
+  document.getElementById('lb-img')?.classList.remove('zoomed');
   _modalClosed(overlay);
   // 直接移除 lb-open，靠 .lb-overlay 既有的 opacity transition 淡出
   overlay.classList.remove('lb-open');
-  // 關閉後把頁面捲到最後看的那張，從燈箱翻了幾張再回來不會迷路
-  _lbImgs[_lbIdx]?.scrollIntoView({ block: 'center' });
+  // 只有換過圖才捲到最後看的那張，避免原圖關閉時畫面意外跳動
+  if (_lbIdx !== _lbStartIdx) _lbImgs[_lbIdx]?.scrollIntoView({ block: 'center' });
 }
 
 function _lbKey(e) {
@@ -2207,6 +2918,7 @@ function renderQuoteCard(q, kind) {
     : '';
   return `
     <div class="roast-quote-card${isPraise ? ' praise-quote-card' : ''}" data-tip="${esc(cardTip)}"
+         tabindex="0" role="button" aria-label="${esc(cardTip)}：${esc((q.quote || q.desc || '').slice(0, 40))}"
          ${act('openQuoteAt', kind, idx)}>
       <div class="rq-actors">
         <div class="rq-av-group">${froms.map(avatar).join('')}</div>
@@ -2247,18 +2959,18 @@ function renderRoastQuotes() {
 
   return `
     <div class="stats-section" id="rq-section">
-      <div class="stats-section-title">${icon('scroll')} 靠北語錄大全</div>
+      <h2 class="stats-section-title">${icon('scroll')} 靠北語錄大全</h2>
       <div class="rq-filter-row">
         <span class="rq-filter-label">篩選角色：</span>
         ${filterBtns}
-        <button id="rq-clear-btn" class="rq-clear-btn hidden" ${act('clearRoastFilter')}>✕ 清空</button>
-        <span class="rq-total">共 <strong id="rq-count">${quotes.length}</strong> 條</span>
+        <button type="button" id="rq-clear-btn" class="rq-clear-btn hidden" ${act('clearRoastFilter')}>✕ 清空</button>
+        <span class="rq-total" aria-live="polite">共 <strong id="rq-count">${quotes.length}</strong> 條</span>
       </div>
       <div class="rq-sort-row">
         <span class="rq-sort-label">排序：</span>
-        <button class="rq-sort-btn active" data-sort="desc" ${act('setRoastSort', 'desc')}>最新</button>
-        <button class="rq-sort-btn" data-sort="asc" ${act('setRoastSort', 'asc')}>最舊</button>
-        <button class="rq-sort-btn" data-sort="hot" ${act('setRoastSort', 'hot')}>熱門</button>
+        <button type="button" class="rq-sort-btn active" data-sort="desc" aria-pressed="true" ${act('setRoastSort', 'desc')}>最新</button>
+        <button type="button" class="rq-sort-btn" data-sort="asc" aria-pressed="false" ${act('setRoastSort', 'asc')}>最舊</button>
+        <button type="button" class="rq-sort-btn" data-sort="hot" aria-pressed="false" ${act('setRoastSort', 'hot')}>熱門</button>
       </div>
       <div class="roast-quotes-grid" id="rq-grid">${firstPage}</div>
       ${initPager}
@@ -2310,11 +3022,17 @@ function renderGrowthGrid(chars) {
     { key: 'mvp',    label: 'MVP 獲選', data: mvpMap,    palette: 'gold'   },
   ];
 
-  const { xOf, axisHtml } = swimSessionAxis();
+  // 成長圖 sparkline：使用與長條一致的 0–100% 映射（長條 i 中心在 (i+0.5)/N * 100%）
+  const N = Math.max(1, sids.length);
+  const nTicks = Math.min(sids.length, 6);
+  const tickIdxs = [...new Set(
+    Array.from({ length: nTicks }, (_, i) => Math.round(i * (sids.length - 1) / (nTicks - 1 || 1)))
+  )];
+  const axisHtml = tickIdxs.map(i =>
+    `<span class="swim-tick" style="left:${(((i + 0.5) / N) * 100).toFixed(2)}%">S${sids[i]}</span>`).join('');
 
   // 每個指標一塊泳道面板：每位角色一條 SVG 長條 sparkline（viewBox 隨集數縮放，填滿寬度）
   function buildPanel(metric) {
-    const N = Math.max(1, sids.length);
     const maxV = Math.max(1, ...CHAR_ORDER.flatMap(ch => sids.map(sid => metric.data[ch]?.[sid] || 0)));
     const lanes = CHAR_ORDER.map(char => {
       const vals = sids.map(sid => metric.data[char]?.[sid] || 0);
@@ -2327,7 +3045,7 @@ function renderGrowthGrid(chars) {
       return `<div class="swim-lane">
           <div class="swim-name">
             <span class="swim-av av-${esc(char)}">${avImg(char)}</span>
-            <span class="swim-nm">${esc(char)}</span>
+            <span class="swim-nm">${xCharBtn(char, char)}</span>
             <span class="swim-badge" title="累計">${total}</span>
           </div>
           <div class="swim-track swim-track-bars"><span class="swim-baseline"></span>
@@ -2342,32 +3060,28 @@ function renderGrowthGrid(chars) {
   }
 
   const panels = METRICS.map((m, i) =>
-    `<div class="gc-panel${i === 0 ? '' : ' gc-hidden'}" data-metric="${m.key}">${buildPanel(m)}</div>`
+    `<div class="gc-panel${i === 0 ? '' : ' gc-hidden'}" role="tabpanel" id="gc-panel-${m.key}" aria-labelledby="gc-tab-${m.key}" data-metric="${m.key}">${buildPanel(m)}</div>`
   ).join('');
 
   const tabs = METRICS.map((m, i) =>
-    `<button class="gc-tab${i === 0 ? ' active' : ''}" data-metric="${m.key}" data-palette="${m.palette}" ${act('switchGrowthTab', m.key)}>${m.label}</button>`
+    `<button type="button" class="gc-tab${i === 0 ? ' active' : ''}" role="tab" id="gc-tab-${m.key}" aria-selected="${i === 0 ? 'true' : 'false'}" aria-controls="gc-panel-${m.key}" data-metric="${m.key}" data-palette="${m.palette}" ${act('switchGrowthTab', m.key)}>${m.label}</button>`
   ).join('');
 
   return `
     <div class="stats-section">
-      <div class="gc-tabs">${tabs}</div>
+      <div class="gc-tabs" role="tablist" aria-label="活躍度指標">${tabs}</div>
       <div class="dtl-hint" style="margin:2px 0 10px">長條越高＝該集在此項次數越多；右側數字為全季累計</div>
       ${panels}
     </div>`;
 }
 
 function switchGrowthTab(key) {
-  document.querySelectorAll('.gc-tab').forEach(b => b.classList.toggle('active', b.dataset.metric === key));
+  document.querySelectorAll('.gc-tab').forEach(b => {
+    const on = b.dataset.metric === key;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
   document.querySelectorAll('.gc-panel').forEach(p => p.classList.toggle('gc-hidden', p.dataset.metric !== key));
-  const palette = document.querySelector(`.gc-tab[data-metric="${key}"]`)?.dataset.palette;
-  if (palette) {
-    document.querySelectorAll('#gc-legend-bar .gc-leg-dot').forEach(dot => {
-      if (dot.classList.contains('gc-0')) return;
-      ['gc-orange', 'gc-red', 'gc-green', 'gc-blue', 'gc-gold'].forEach(p => dot.classList.remove(p));
-      dot.classList.add('gc-' + palette);
-    });
-  }
 }
 
 // ══════════════════════════════════════════════════════════
@@ -2421,6 +3135,8 @@ function renderRoastArrowGraph(charNames, roastMap, maxCell) {
       const lx = 0.25 * sx + 0.5 * mx + 0.25 * tx, ly = 0.25 * sy + 0.5 * my + 0.25 * ty;
       const d = `M ${sx.toFixed(1)},${sy.toFixed(1)} Q ${mx.toFixed(1)},${my.toFixed(1)} ${tx.toFixed(1)},${ty.toFixed(1)}`;
       arrows.push(`<g class="rg-arrow-group rg-clickable"
+        tabindex="0" role="button"
+        aria-label="${esc(from.name)} 靠北 ${esc(to.name)} ${v} 次，點擊篩選語錄"
         data-pair="${esc(pair)}"
         data-tip="${esc(from.name)} → ${esc(to.name)}：${v} 次（點擊篩選）"
         ${act('filterRoastByPair', from.name, to.name)}>
@@ -2471,7 +3187,7 @@ function renderRoastArrowGraph(charNames, roastMap, maxCell) {
     </g>`;
   });
 
-  return `<svg class="rg-svg" viewBox="40 70 520 420" xmlns="http://www.w3.org/2000/svg" aria-label="靠北關係圖">
+  return `<svg class="rg-svg" viewBox="40 70 520 420" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="靠北關係圖">
     ${defs}
     <g class="rg-arrows">${arrows.join('\n')}</g>
     <g class="rg-nodes">${nodeEls.join('\n')}</g>
@@ -2510,11 +3226,11 @@ function renderPraiseSection() {
     const tip = topSenders ? `稱讚來源：${topSenders}` : `被稱讚 ${received[name]} 次`;
     return `
       <div class="rb-row${crown}" data-tip="${esc(tip)}">
-        <div class="rb-avatar av-${name}">
+        <div class="rb-avatar av-${esc(name)}">
           ${avImg(name)}
         </div>
         <div class="rb-info">
-          <div class="rb-name">${esc(name)}<span class="rb-player">${esc(c?.player || '')}</span></div>
+          <div class="rb-name">${xCharBtn(name, name)}<span class="rb-player">${esc(c?.player || '')}</span></div>
           <div class="rb-bar-track">
             <div class="rb-bar-fill praise-bar" style="width:0" data-w="${pct}%"></div>
           </div>
@@ -2533,20 +3249,20 @@ function renderPraiseSection() {
     const tip = topTargets ? `主要稱讚對象：${topTargets}` : `稱讚別人 ${initiated[name]} 次`;
     return `
       <div class="ib-row${crown}" data-tip="${esc(tip)}">
-        <div class="ib-avatar av-${name}">
+        <div class="ib-avatar av-${esc(name)}">
           ${avImg(name)}
         </div>
         <div class="ib-info">
-          <div class="ib-name">${esc(name)}<span class="ib-player">${esc(c?.player || '')}</span></div>
+          <div class="ib-name">${xCharBtn(name, name)}<span class="ib-player">${esc(c?.player || '')}</span></div>
           <div class="ib-bar-track"><div class="ib-bar-fill praise-bar" style="width:0" data-w="${pct}%"></div></div>
         </div>
-        <div class="ib-count praise-count">${initiated[name]}<span class="ib-unit">次</span></div>
+        <div class="ib-count praise-count">${initiated[name]}<span class="rb-unit">次</span></div>
       </div>`;
   }).join('');
 
   return `
     <div class="stats-section">
-      <div class="stats-section-title">互相稱讚排行</div>
+      <h2 class="stats-section-title">互相稱讚排行</h2>
       <div class="roast-meta">全 ${sessions.filter(s => !s.placeholder).length} 集共 <strong>${_praiseAll().length}</strong> 則稱讚；按「誰誇誰」逐對計算共 <strong>${total}</strong> 次</div>
       <div class="roast-columns">
         <div class="roast-col">
@@ -2582,7 +3298,9 @@ function _sortedPraiseQuotes(quotes) {
 function setPraiseSort(mode) {
   _praiseSort = mode;
   document.querySelectorAll('.pq-sort-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.sort === mode);
+    const on = btn.dataset.sort === mode;
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
   _praisePage = 1;
   applyPraiseGrid();
@@ -2629,7 +3347,10 @@ function clearPraiseFilter() {
   _praisePairFilter = null;
   _praiseFiltered   = null;
   _praisePage       = 1;
-  document.querySelectorAll('.pq-filter-btn').forEach(btn => btn.classList.remove('active'));
+  document.querySelectorAll('.pq-filter-btn').forEach(btn => {
+    btn.classList.remove('active');
+    btn.setAttribute('aria-pressed', 'false');
+  });
   const clearBtn = document.getElementById('pq-clear-btn');
   if (clearBtn) clearBtn.classList.add('hidden');
   applyPraiseGrid();
@@ -2643,7 +3364,9 @@ function filterPraiseQuotes(charName) {
     _praiseFilter.add(charName);
   }
   document.querySelectorAll('.pq-filter-btn').forEach(btn => {
-    btn.classList.toggle('active', _praiseFilter.has(btn.dataset.char));
+    const on = _praiseFilter.has(btn.dataset.char);
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
   const clearBtn = document.getElementById('pq-clear-btn');
   if (clearBtn) clearBtn.classList.toggle('hidden', _praiseFilter.size === 0);
@@ -2689,8 +3412,8 @@ function _qmWrap(ctx, text, maxW) {
 
 async function _qmRenderBlob(kind, q) {
   const isPraise = kind === 'praise';
-  const accent   = isPraise ? '#2f6aa6' : '#a6492f';
-  const FONT     = '"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
+  const accent   = SHARE_THEME.accent;
+  const FONT     = SHARE_THEME.font;
   const froms = asArr(q.from), tos = asArr(q.to);
   const sRef  = sessions.find(s => s.id === q.session);
   const epTitle = sRef ? `第 ${q.session} 集・${sRef.title}` : `第 ${q.session} 集`;
@@ -2738,9 +3461,8 @@ async function _qmRenderBlob(kind, q) {
   ctx.scale(SCALE, SCALE);
   ctx.textBaseline = 'alphabetic';
 
-  // 正方形背景與外框
-  ctx.fillStyle = '#f6efdd'; ctx.fillRect(0, 0, side, side);
-  ctx.strokeStyle = '#d9c89b'; ctx.lineWidth = 2; ctx.strokeRect(1, 1, side - 2, side - 2);
+  // 正方形背景與統一外框＋內框細線
+  _drawShareFrame(ctx, side, side);
 
   // 內容置中於正方形畫布
   ctx.translate(OX, OY);
@@ -2750,7 +3472,7 @@ async function _qmRenderBlob(kind, q) {
   ctx.fillStyle = accent; ctx.font = `bold 27px ${FONT}`; ctx.textAlign = 'left';
   ctx.fillText(heading, P, y + 26); y += ADV_TITLE;
   // 集數
-  ctx.fillStyle = '#8a7d63'; ctx.font = `18px ${FONT}`;
+  ctx.fillStyle = SHARE_THEME.mute; ctx.font = `18px ${FONT}`;
   ctx.fillText(epTitle, P, y + 18); y += ADV_EP + GAP_EP;
 
   // 頭像列（from → to）
@@ -2785,7 +3507,7 @@ async function _qmRenderBlob(kind, q) {
       ctx.lineWidth = 2.5; ctx.strokeStyle = accent; ctx.stroke();
       ax += AV + AVGAP;
     }
-    ctx.fillStyle = '#3a3226'; ctx.font = `19px ${FONT}`; ctx.textAlign = 'center';
+    ctx.fillStyle = SHARE_THEME.ink; ctx.font = `19px ${FONT}`; ctx.textAlign = 'center';
     ctx.fillText(chars.join('、'), gx + gw / 2, avCY + AVR + 24);
   };
 
@@ -2796,7 +3518,7 @@ async function _qmRenderBlob(kind, q) {
   y += BLOCK_AV + GAP_AV;
 
   // 分隔線
-  ctx.strokeStyle = '#e2d6b4'; ctx.lineWidth = 1;
+  ctx.strokeStyle = SHARE_THEME.rule; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(P, y); ctx.lineTo(W - P, y); ctx.stroke(); y += 1 + GAP_DIV;
 
   // 金句
@@ -2806,15 +3528,15 @@ async function _qmRenderBlob(kind, q) {
     y += GAP_Q;
   }
   // 描述
-  ctx.fillStyle = '#3a3226'; ctx.font = `21px ${FONT}`; ctx.textAlign = 'left';
+  ctx.fillStyle = SHARE_THEME.ink; ctx.font = `21px ${FONT}`; ctx.textAlign = 'left';
   for (const ln of descLines) { ctx.fillText(ln, P, y + 21); y += LH_D; }
 
   // 底部浮水印
   y += GAP_FOOT_TOP;
-  ctx.strokeStyle = '#e2d6b4'; ctx.lineWidth = 1;
+  ctx.strokeStyle = SHARE_THEME.rule; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(P, y); ctx.lineTo(W - P, y); ctx.stroke(); y += 1 + GAP_FOOT_BTM;
-  ctx.fillStyle = '#8a7d63'; ctx.font = `15px ${FONT}`; ctx.textAlign = 'center';
-  ctx.fillText('柏德之門 3 跑團日誌', W / 2, y + 15);
+  ctx.fillStyle = SHARE_THEME.mute; ctx.font = `15px ${FONT}`; ctx.textAlign = 'center';
+  ctx.fillText(SHARE_THEME.footer, W / 2, y + 15);
 
   return await new Promise(res => cv.toBlob(res, 'image/png'));
 }
@@ -2824,8 +3546,8 @@ async function copyQuoteImage(kind) {
   if (!q) return;
   const { pfx } = QUOTE_MODAL[kind];
   const btn  = document.querySelector(`#${pfx}-overlay .qm-copy`);
-  const orig = btn ? btn.textContent : '';
-  const reset = () => { if (btn) setTimeout(() => { btn.disabled = false; btn.textContent = orig; }, 1800); };
+  const origHtml = btn ? btn.innerHTML : '';
+  const reset = () => { if (btn) setTimeout(() => { btn.disabled = false; btn.innerHTML = origHtml; }, 1800); };
   if (btn) { btn.disabled = true; btn.textContent = '產生中…'; }
 
   // 單次渲染：不 await，保住使用者手勢（Safari 需在手勢當下呼叫 clipboard.write），
@@ -2852,7 +3574,7 @@ async function copyQuoteImage(kind) {
     const a = document.createElement('a');
     a.href = url; a.download = `語錄-S${q.session}.png`;
     document.body.appendChild(a); a.click(); a.remove();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     if (btn) btn.textContent = '✓ 已下載';
   } catch (_) {
     if (btn) btn.textContent = '✗ 失敗';
@@ -2888,18 +3610,18 @@ function renderPraiseQuotes() {
 
   return `
     <div class="stats-section" id="pq-section">
-      <div class="stats-section-title">${icon('scroll')} 稱讚語錄大全</div>
+      <h2 class="stats-section-title">${icon('scroll')} 稱讚語錄大全</h2>
       <div class="rq-filter-row">
         <span class="rq-filter-label">篩選角色：</span>
         ${filterBtns}
-        <button id="pq-clear-btn" class="rq-clear-btn hidden" ${act('clearPraiseFilter')}>✕ 清空</button>
-        <span class="rq-total">共 <strong id="pq-count">${quotes.length}</strong> 條</span>
+        <button type="button" id="pq-clear-btn" class="rq-clear-btn hidden" ${act('clearPraiseFilter')}>✕ 清空</button>
+        <span class="rq-total" aria-live="polite">共 <strong id="pq-count">${quotes.length}</strong> 條</span>
       </div>
       <div class="rq-sort-row">
         <span class="rq-sort-label">排序：</span>
-        <button class="pq-sort-btn rq-sort-btn active" data-sort="desc" ${act('setPraiseSort', 'desc')}>最新</button>
-        <button class="pq-sort-btn rq-sort-btn" data-sort="asc" ${act('setPraiseSort', 'asc')}>最舊</button>
-        <button class="pq-sort-btn rq-sort-btn" data-sort="hot" ${act('setPraiseSort', 'hot')}>熱門</button>
+        <button type="button" class="pq-sort-btn rq-sort-btn active" data-sort="desc" aria-pressed="true" ${act('setPraiseSort', 'desc')}>最新</button>
+        <button type="button" class="pq-sort-btn rq-sort-btn" data-sort="asc" aria-pressed="false" ${act('setPraiseSort', 'asc')}>最舊</button>
+        <button type="button" class="pq-sort-btn rq-sort-btn" data-sort="hot" aria-pressed="false" ${act('setPraiseSort', 'hot')}>熱門</button>
       </div>
       <div class="roast-quotes-grid" id="pq-grid">${firstPage}</div>
       ${initPager}
@@ -2936,11 +3658,11 @@ function renderRoastSection() {
     const rbTip = topSenders ? `靠北發起者：${topSenders}` : `被靠北 ${received[name]} 次`;
     return `
       <div class="rb-row${crown}" data-tip="${esc(rbTip)}">
-        <div class="rb-avatar av-${name}">
+        <div class="rb-avatar av-${esc(name)}">
           ${avImg(name)}
         </div>
         <div class="rb-info">
-          <div class="rb-name">${esc(name)}<span class="rb-player">${esc(c?.player || '')}</span></div>
+          <div class="rb-name">${xCharBtn(name, name)}<span class="rb-player">${esc(c?.player || '')}</span></div>
           <div class="rb-bar-track">
             <div class="rb-bar-fill" style="width:0" data-w="${pct}%"></div>
           </div>
@@ -2961,11 +3683,11 @@ function renderRoastSection() {
     const ibTip = topTargets ? `主要靠北對象：${topTargets}` : `靠北 ${initiated[name]} 次`;
     return `
       <div class="ib-row${crown}" data-tip="${esc(ibTip)}">
-        <div class="ib-avatar av-${name}">
+        <div class="ib-avatar av-${esc(name)}">
           ${avImg(name)}
         </div>
         <div class="ib-info">
-          <div class="ib-name">${esc(name)}<span class="ib-player">${esc(c?.player || '')}</span></div>
+          <div class="ib-name">${xCharBtn(name, name)}<span class="ib-player">${esc(c?.player || '')}</span></div>
           <div class="ib-bar-track"><div class="ib-bar-fill" style="width:0" data-w="${pct}%"></div></div>
         </div>
         <div class="ib-count">${initiated[name]}<span class="ib-unit">次</span></div>
@@ -2980,7 +3702,7 @@ function renderRoastSection() {
 
   return `
     <div class="stats-section">
-      <div class="stats-section-title">互相靠北排行</div>
+      <h2 class="stats-section-title">互相靠北排行</h2>
       <div class="roast-meta">全 ${sessions.filter(s => !s.placeholder).length} 集共 <strong>${_roastAll().length}</strong> 則靠北；按「誰罵誰」逐對計算共 <strong>${roastStats.total || 0}</strong> 次</div>
 
       <div class="roast-columns">
@@ -3010,15 +3732,6 @@ function renderRoastSection() {
 function renderMilestones() {
   const inner = document.getElementById('milestones-inner');
 
-  const typeColor = {
-    start:       '#8b1a1a',
-    boss:        '#5a0d0d',
-    location:    '#1a3c60',
-    achievement: '#3e5c20',
-    death:       '#2a2a2a',
-    item:        '#5c3a10',
-    custom:      '#3e1f5c',
-  };
   const typeLabel = {
     start:       '起 點',
     boss:        '首領戰',
@@ -3034,7 +3747,7 @@ function renderMilestones() {
   milestones.forEach(m => { const t = typeLabel[m.type] ? m.type : 'custom'; typeCounts[t] = (typeCounts[t] || 0) + 1; });
   const chips = [['all', '全部', milestones.length],
     ...Object.entries(typeCounts).sort((a, b) => b[1] - a[1]).map(([t, n]) => [t, typeLabel[t].replace(/ /g, ''), n])]
-    .map(([t, label, n]) => `<button class="ms-chip${t === 'all' ? ' active' : ''}" data-ms-type="${t}" ${act('setMilestoneFilter', t)}>${label}<span class="ms-chip-n">${n}</span></button>`)
+    .map(([t, label, n]) => `<button type="button" class="ms-chip${t === 'all' ? ' active' : ''}" data-ms-type="${t}" aria-pressed="${t === 'all' ? 'true' : 'false'}" ${act('setMilestoneFilter', t)}>${label}<span class="ms-chip-n">${n}</span></button>`)
     .join('');
 
   // 依月份分段：月份變了就插一條分隔
@@ -3072,20 +3785,24 @@ function renderMilestones() {
 
   inner.innerHTML = `
     <div class="sub-header">
-      <div class="sub-rule"><span class="rule-line"></span><span class="sub-title">里 程 碑</span><span class="rule-line"></span></div>
+      <div class="sub-rule"><span class="rule-line"></span><h1 class="sub-title">里 程 碑</h1><span class="rule-line"></span></div>
     </div>
     ${milestones.length ? `<nav class="ms-filter" aria-label="里程碑類型">${chips}</nav>` : ''}
     <div class="timeline">
       ${milestones.length ? items : '<p class="empty-note">尚無里程碑。請在 data/milestones.json 新增記錄。</p>'}
     </div>`;
 
-  // 進場動畫：只錯開前 12 筆，避免 100 多筆時最後一筆要等好幾秒才出現
-  requestAnimationFrame(() => {
-    inner.querySelectorAll('.ms-item').forEach((el, i) => {
-      el.style.animationDelay = `${Math.min(i, 12) * 60}ms`;
-      el.classList.add('ms-enter');
+  _milestonesRendered = true;
+  // 進場動畫：只錯開前 12 筆，且遵守 prefers-reduced-motion
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!reduceMotion) {
+    requestAnimationFrame(() => {
+      inner.querySelectorAll('.ms-item').forEach((el, i) => {
+        el.style.animationDelay = `${Math.min(i, 12) * 60}ms`;
+        el.classList.add('ms-enter');
+      });
     });
-  });
+  }
 }
 
 // 里程碑類型篩選：隱藏不符的項目，月份分隔只在該月還有可見項目時顯示
@@ -3200,7 +3917,7 @@ function renderRadarSvg(scores) {
       font-size="10.5" fill="rgba(60,35,10,0.75)" font-family="PingFang TC, Noto Sans TC, Microsoft JhengHei, sans-serif" font-weight="500">${d.label}</text>`;
   }).join('');
 
-  return `<svg viewBox="0 0 296 296" width="280" height="280" style="overflow:visible">
+  return `<svg viewBox="0 0 296 296" width="280" height="280" style="overflow:visible" role="img" aria-label="角色特質雷達圖：${esc(RADAR_DIMS.map((d, i) => `${d.label} ${scores[i]}`).join('、'))}">
     <g class="rr-grid">${grid}${axes}</g>
     <g class="rr-data" style="transform-origin:148px 148px">${poly}${dots}</g>
     <g class="rr-labels">${labels}</g>
@@ -3232,7 +3949,7 @@ function renderRadarSection(c, allChars) {
   }).join('');
   return `
     <div class="cp-section">
-      <div class="cp-section-title">${icon('web')} 角色特質</div>
+      <h3 class="cp-section-title">${icon('web')} 角色特質</h3>
       <div class="radar-wrap">
         <div class="radar-svg-box">${svg}</div>
         <div class="radar-stats">${statRows}</div>
@@ -3240,14 +3957,24 @@ function renderRadarSection(c, allChars) {
     </div>`;
 }
 
-let _charSwipeX = null, _charSwipeY = null, _charSwipeDir = null, _charSwipeDx = 0;
+let _charSwipeX = null, _charSwipeY = null, _charSwipeDir = null, _charSwipeDx = 0, _charSwiping = false;
 
 function initCharSwipe() {
   const view = document.getElementById('characters-view');
   if (!view || view.dataset.swipe) return;
   view.dataset.swipe = '1';
 
+  const resetSwipe = () => {
+    _charSwipeX = null;
+    _charSwipeY = null;
+    _charSwipeDir = null;
+    _charSwipeDx = 0;
+    const inner = document.getElementById('characters-inner');
+    if (inner) { inner.style.transition = 'transform 0.25s ease'; inner.style.transform = 'translateX(0)'; }
+  };
+
   view.addEventListener('touchstart', e => {
+    if (_charSwiping || e.touches.length !== 1) return;
     _charSwipeX = e.touches[0].clientX;
     _charSwipeY = e.touches[0].clientY;
     _charSwipeDir = null;
@@ -3257,7 +3984,7 @@ function initCharSwipe() {
   }, { passive: true });
 
   view.addEventListener('touchmove', e => {
-    if (_charSwipeX === null) return;
+    if (_charSwipeX === null || _charSwiping || e.touches.length !== 1) return;
     const dx = e.touches[0].clientX - _charSwipeX;
     const dy = e.touches[0].clientY - _charSwipeY;
     if (_charSwipeDir === null) {
@@ -3271,8 +3998,10 @@ function initCharSwipe() {
     if (inner) inner.style.transform = `translateX(${dx}px)`;
   }, { passive: true });
 
+  view.addEventListener('touchcancel', resetSwipe, { passive: true });
+
   view.addEventListener('touchend', () => {
-    if (_charSwipeX === null) return;
+    if (_charSwipeX === null || _charSwiping) return;
     const dx = _charSwipeDx;
     _charSwipeX = null;
     const inner = document.getElementById('characters-inner');
@@ -3286,7 +4015,8 @@ function initCharSwipe() {
       if (inner) { inner.style.transition = 'transform 0.28s ease'; inner.style.transform = 'translateX(0)'; }
       return;
     }
-    // 滑出
+    // 滑出（鎖定防連滑）
+    _charSwiping = true;
     const slideOut = dx < 0 ? '-110%' : '110%';
     if (inner) { inner.style.transition = 'transform 0.25s ease'; inner.style.transform = `translateX(${slideOut})`; }
     setTimeout(() => {
@@ -3301,32 +4031,41 @@ function initCharSwipe() {
         requestAnimationFrame(() => requestAnimationFrame(() => {
           ni.style.transition = 'transform 0.28s ease';
           ni.style.transform = 'translateX(0)';
+          setTimeout(() => { _charSwiping = false; }, 290);
         }));
+      } else {
+        _charSwiping = false;
       }
     }, 240);
   });
 }
 
-function renderCharacters(charName) {
+function renderCharacters(charName, opts = {}) {
   const inner = document.getElementById('characters-inner');
   const chars = charStats.characters || [];
   if (!chars.length) { inner.innerHTML = '<p class="empty-note">無角色資料</p>'; return; }
 
+  const wasInPortrait = !opts.skipFocus && document.activeElement?.closest?.('.cp-portrait-row');
   if (!charName) charName = _selectedChar || chars[0].char;
-  _selectedChar = charName;
+  const c = chars.find(x => x.char === charName) || chars[0];
+  _selectedChar = c.char;
+  if (currentView === 'characters') {
+    history.replaceState(null, '', '#characters/' + encodeURIComponent(c.char));
+  }
   initCharSwipe();
 
-  const portraitBtns = chars.map(c => `
-    <button class="cp-portrait-btn${c.char === charName ? ' active' : ''}"
-            ${act('renderCharacters', c.char)}
-            data-tip="${esc(c.player)} · ${esc(c.class)}">
-      <div class="cp-pav av-${esc(c.char)}">
-        ${avImg(c.char)}
+  const portraitBtns = chars.map(ch => `
+    <button type="button" class="cp-portrait-btn${ch.char === c.char ? ' active' : ''}"
+            data-char="${esc(ch.char)}"
+            aria-pressed="${ch.char === c.char ? 'true' : 'false'}"
+            ${act('renderCharacters', ch.char)}
+            data-tip="${esc(ch.player)} · ${esc(ch.class)}">
+      <div class="cp-pav av-${esc(ch.char)}">
+        ${avImg(ch.char)}
       </div>
-      <span class="cp-pname">${esc(c.char)}</span>
+      <span class="cp-pname">${esc(ch.char)}</span>
     </button>`).join('');
 
-  const c = chars.find(x => x.char === charName) || chars[0];
   const decisive = (c.duels?.wins || 0) + (c.duels?.losses || 0);
   const pct = decisive ? Math.round((c.duels?.wins || 0) / decisive * 100) : 0;
 
@@ -3338,24 +4077,30 @@ function renderCharacters(charName) {
   const quotesHtml = allQuotes.map((q, i) => `
     <div class="cp-quote-card${i < quotesExtra ? ' cp-quote-extra' : ''}">
       <blockquote class="cp-qtext">「${esc(q.text)}」</blockquote>
-      <div class="cp-qsession">S${q.session}</div>
+      <div class="cp-qsession">${xSessionBtn(q.session, 'S' + q.session)}</div>
     </div>`).join('');
   const quotesToggle = quotesExtra > 0 ? `
-      <button class="cp-quotes-toggle" ${act('toggleCharQuotes')}
+      <button type="button" class="cp-quotes-toggle" aria-expanded="false" ${act('toggleCharQuotes')}
               data-more="展開看全部（共 ${allQuotes.length} 句）" data-less="收合">展開看全部（共 ${allQuotes.length} 句）</button>` : '';
 
   const achieveHtml = (c.achievements || []).map(a => `
     <div class="cp-achieve">
-      <div class="cp-a-icon">${a.icon}</div>
+      <div class="cp-a-icon">${esc(a.icon)}</div>
       <div class="cp-a-body">
         <div class="cp-a-name">${escInject(a.name, c)}</div>
         <div class="cp-a-desc">${escInject(a.desc, c)}</div>
       </div>
     </div>`).join('');
 
+  const deathNotesHtml = (c.death_notes || []).map(n => {
+    const m = String(n).match(/^(第\s*(\d+)\s*集)(.*)$/);
+    if (m) return `<div class="cp-death-note">— ${xSessionBtn(+m[2], m[1])}${esc(m[3])}</div>`;
+    return `<div class="cp-death-note">— ${esc(n)}</div>`;
+  }).join('');
+
   inner.innerHTML = `
     <div class="sub-header">
-      <div class="sub-rule"><span class="rule-line"></span><span class="sub-title">角 色 檔 案</span><span class="rule-line"></span></div>
+      <div class="sub-rule"><span class="rule-line"></span><h1 class="sub-title">角 色 檔 案</h1><span class="rule-line"></span></div>
     </div>
 
     <div class="cp-portrait-row">${portraitBtns}</div>
@@ -3378,6 +4123,10 @@ function renderCharacters(charName) {
             <span class="cp-qs-sep">·</span>
             <span class="cp-qs-item"><span class="cp-qs-icon">${icon('trophy')}</span>${c.mvp_count || 0} 次 MVP</span>
           </div>
+          <div class="cp-stat-links">
+            <button type="button" class="xlink" ${act('openStatsQuotesForChar', c.char, 'roast')}>${icon('chat')} 看他的靠北語錄</button>
+            <button type="button" class="xlink" ${act('openStatsQuotesForChar', c.char, 'praise')}>${icon('star')} 看他的稱讚語錄</button>
+          </div>
         </div>
       </div>
 
@@ -3385,49 +4134,52 @@ function renderCharacters(charName) {
 
       ${c.ai_intro ? `
       <div class="cp-section">
-        <div class="cp-section-title">✦ 角色摘要</div>
+        <h3 class="cp-section-title">✦ 角色摘要</h3>
         <p class="cp-intro">${escInject(c.ai_intro, c)}</p>
       </div>` : ''}
 
       ${c.quotes?.length ? `
       <div class="cp-section">
-        <div class="cp-section-title">${icon('chat')} 名言錄</div>
+        <h3 class="cp-section-title">${icon('chat')} 名言錄</h3>
         <div class="cp-quotes">${quotesHtml}</div>
         ${quotesToggle}
       </div>` : ''}
 
       ${c.achievements?.length ? `
       <div class="cp-section">
-        <div class="cp-section-title">${icon('trophy')} 成就</div>
+        <h3 class="cp-section-title">${icon('trophy')} 成就</h3>
         <div class="cp-achieves">${achieveHtml}</div>
       </div>` : ''}
 
       ${c.death_narrative ? `
       <div class="cp-section">
-        <div class="cp-section-title">${icon('skull')} 死亡紀錄</div>
+        <h3 class="cp-section-title">${icon('skull')} 死亡紀錄</h3>
         <p class="cp-narrative">${escInject(c.death_narrative, c)}</p>
         ${(c.death_notes || []).length ? `
-        <div class="cp-death-notes">
-          ${c.death_notes.map(n => `<div class="cp-death-note">— ${esc(n)}</div>`).join('')}
-        </div>` : ''}
+        <div class="cp-death-notes">${deathNotesHtml}</div>` : ''}
       </div>` : ''}
 
       ${(c.duels?.highlights || []).length ? `
       <div class="cp-section">
-        <div class="cp-section-title">${icon('swords')} 決鬥歷程</div>
+        <h3 class="cp-section-title">${icon('swords')} 決鬥歷程</h3>
         <div class="cp-duel-highlights">
-          ${c.duels.highlights.map(h => `<div class="cp-duel-entry"><span class="cp-duel-sid">S${h.session_id}</span>${esc(h.text)}</div>`).join('')}
+          ${c.duels.highlights.map(h => `<div class="cp-duel-entry">${xSessionBtn(h.session_id, 'S' + h.session_id, 'cp-duel-sid')}${esc(h.text)}</div>`).join('')}
         </div>
       </div>` : ''}
     </div>`;
+
+  if (opts.focusBtn || wasInPortrait) {
+    inner.querySelector(`.cp-portrait-btn.active`)?.focus({ preventScroll: true });
+  }
 }
 
-// 名言錄「展開看全部 / 收合」切換：在 .cp-quotes 上切 expanded class，改按鈕文字。
+// 名言錄「展開看全部 / 收合」切換：在 .cp-quotes 上切 expanded class，改按鈕文字與 aria-expanded。
 function toggleCharQuotes(btn) {
   const box = btn.closest('.cp-section')?.querySelector('.cp-quotes');
   if (!box) return;
   const expanded = box.classList.toggle('expanded');
   btn.textContent = expanded ? btn.dataset.less : btn.dataset.more;
+  btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
 }
 
 // 說話者＝最靠近冒號（最後出現）的名字：「眼看…貓咕咕還在地上笑，卡拉克友善詢問」→ 卡拉克。
@@ -3504,17 +4256,35 @@ function renderContent(items) {
   const imgTotal = items.filter(it => it.t === 'img').length;
   const imgLabel = currentId !== null ? `${chapterOf(currentId)}插圖` : '插圖';
   let imgNo = 0;
-  // 連續的對話行（p/li/li2）先收集，遇到非對話時整段輸出
+  // 連續的對話行（p/li/li2）先收集，遇到非對話時整段輸出；
+  // 連續的非對話 li / li2 則合併成語意 <ul class="session-ul">
   const out = [];
   let run = [];
+  let ulType = null;
+  let ulItems = [];
   const flush = () => { if (run.length) { out.push(renderDialogueRun(run)); run = []; } };
+  const flushUl = () => {
+    if (!ulItems.length) return;
+    out.push(`<ul class="session-ul${ulType === 'li2' ? ' session-ul-2' : ''}">${ulItems.join('')}</ul>`);
+    ulType = null;
+    ulItems = [];
+  };
   items.forEach((item, i) => {
-    const q = ['p', 'li', 'li2'].includes(item.t || 'p') && item.v ? parseQuote(item.v) : null;
-    if (q) { run.push(q); return; }
+    const t = item.t || 'p';
+    const q = ['p', 'li', 'li2'].includes(t) && item.v ? parseQuote(item.v) : null;
+    if (q) { flushUl(); run.push(q); return; }
     flush();
+    if (t === 'li' || t === 'li2') {
+      if (ulType && ulType !== t) flushUl();
+      ulType = t;
+      ulItems.push(`<li class="session-${t}">${renderInline(item.v)}</li>`);
+      return;
+    }
+    flushUl();
     out.push(renderItem(item, i));
   });
   flush();
+  flushUl();
   return out.join('\n');
 
   function renderItem(item, i) {
@@ -3522,12 +4292,12 @@ function renderContent(items) {
       case 'img':
         imgNo++;
         return `<figure class="session-img zoomable">
-          <img src="${esc(item.v)}" alt="${esc(`${imgLabel} ${imgNo}/${imgTotal}（點擊放大）`)}" loading="lazy"${item.w ? ` width="${item.w}" height="${item.h}"` : ''}>
+          <img src="${esc(item.v)}" alt="${esc(`${imgLabel} ${imgNo}/${imgTotal}（點擊放大）`)}" loading="lazy" tabindex="0" role="button"${item.w ? ` width="${item.w}" height="${item.h}"` : ''}>
         </figure>`;
 
       case 'h1': {
         const ornament = i > 0
-          ? `<div class="section-ornament"><span>◆</span></div>`
+          ? `<div class="section-ornament" aria-hidden="true"><span>◆</span></div>`
           : '';
         return `${ornament}<h2 class="section-h1">${renderInline(item.v)}</h2>`;
       }
@@ -3539,10 +4309,10 @@ function renderContent(items) {
         return `<div class="ai-note">${renderInline(item.v)}</div>`;
 
       case 'li':
-        return `<div class="session-li">${renderInline(item.v)}</div>`;
+        return `<ul class="session-ul"><li class="session-li">${renderInline(item.v)}</li></ul>`;
 
       case 'li2':
-        return `<div class="session-li2">${renderInline(item.v)}</div>`;
+        return `<ul class="session-ul session-ul-2"><li class="session-li2">${renderInline(item.v)}</li></ul>`;
 
       case 'p':
       default: {
@@ -3589,8 +4359,9 @@ function loadLatestSession() {
 }
 
 const ACTIONS = {
-  goHome, showView, toggleSidebar, scrollToTop, shareSession, navigateSession, loadLatestSession,
-  openStoryFromSession, gotoStat,
+  initApp, goHome, showView, toggleSidebar, scrollToTop, shareSession, navigateSession, loadLatestSession,
+  openStoryFromSession, gotoStat, scrollToSection, stepFontSize, toggleNightMode,
+  openCharacter, openStatsQuotesForChar,
   loadSession, scrollToStat, storyScrollTo, renderCharacters, switchGrowthTab,
   openQuoteAt, closeQuoteModal, copyQuoteImage,
   openDeathRoulette, closeDeathRoulette, spinDeathRoulette, droJumpToSession,
@@ -3606,17 +4377,23 @@ const ACTIONS_WITH_EL = { showDeathCause, toggleCharQuotes };
 function initActions() {
   document.addEventListener('click', e => {
     for (let el = e.target.closest('[data-act]'); el; el = el.parentElement?.closest('[data-act]')) {
+      if (el.tagName === 'A' && el.getAttribute('href')?.startsWith('#')) e.preventDefault();
       const name = el.dataset.act;
       if (ACTIONS_WITH_EL[name]) { ACTIONS_WITH_EL[name](el); continue; }
       const fn = ACTIONS[name];
       if (!fn) { console.warn('未註冊的 data-act：', name); continue; }
-      fn(...(el.dataset.args ? JSON.parse(el.dataset.args) : []));
+      let args = [];
+      if (el.dataset.args) {
+        try { args = JSON.parse(el.dataset.args); }
+        catch (err) { console.warn('data-args 解析失敗：', name, err); continue; }
+      }
+      fn(...args);
     }
   });
 }
 
 function esc(s) {
-  return (s ?? '')
+  return String(s ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -3710,9 +4487,9 @@ function renderStoryNav() {
 
 // 從日誌頁或網址 #story-N 直接開到故事某章
 function openStoryChapter(sid) {
-  showView('story');
+  showView('story', { skipHash: true, skipRestoreScroll: true });
   // showView 先註冊的 renderStory 會先跑完，這裡再捲動
-  loadData('storyData').then(() => requestAnimationFrame(() => storyScrollTo(sid)));
+  loadData('storyData').then(() => requestAnimationFrame(() => storyScrollTo(sid, { push: false })));
 }
 
 function openStoryFromSession() {
@@ -3730,17 +4507,27 @@ function updateStoryLink(id) {
   });
 }
 
-function storyScrollTo(sid) {
-  // 可分享的章節網址；replaceState 不觸發 hashchange、不堆歷史紀錄
-  history.replaceState(null, '', '#story-' + sid);
+function storyScrollTo(sid, opts = {}) {
+  const hash = '#story-' + sid;
+  if (location.hash !== hash) {
+    if (opts.push === false) history.replaceState(null, '', hash);
+    else history.pushState(null, '', hash);
+  }
   const t = document.getElementById('story-ch-' + sid);
   const sv = document.getElementById('story-view');
   if (t && sv) {
-    // 先載齊目標章與其上方所有章（新到舊排列，上方是集數較大者）：高度定案後才算位置，避免落點被後補內容推走
-    const upTo = (storyData.chapters || []).filter(ch => ch.session_id >= sid);
-    Promise.all(upTo.map(ch => loadStoryChapter(ch.session_id).catch(() => {}))).then(() => {
+    // 僅預載目標章與前後各 2 章（避免一次發 38 支請求），載完再校正落點
+    const list = storyChaptersNewestFirst();
+    const pos = list.findIndex(ch => ch.session_id === sid);
+    const near = pos >= 0 ? list.slice(Math.max(0, pos - 2), Math.min(list.length, pos + 3)) : [];
+    const scrollToTarget = () => {
       const top = t.getBoundingClientRect().top - sv.getBoundingClientRect().top + sv.scrollTop - 24;
-      sv.scrollTo({ top, behavior: 'smooth' });
+      sv.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+    };
+    scrollToTarget();
+    Promise.all(near.map(ch => loadStoryChapter(ch.session_id).catch(() => {}))).then(() => {
+      const top = t.getBoundingClientRect().top - sv.getBoundingClientRect().top + sv.scrollTop - 24;
+      sv.scrollTo({ top: Math.max(0, top), behavior: 'instant' });
     });
   }
   closeSidebarIfMobile();
@@ -3811,17 +4598,16 @@ function renderStory() {
   if (!chapters.length) {
     inner.innerHTML = `
       <div class="sub-header">
-        <div class="sub-rule"><span class="rule-line"></span><span class="sub-title">瓦羅的故事集</span><span class="rule-line"></span></div>
+        <div class="sub-rule"><span class="rule-line"></span><h1 class="sub-title">瓦羅的故事集</h1><span class="rule-line"></span></div>
       </div>
-      <div class="story-empty">
-        故事尚未生成。<br>新增集數後執行 <code>python3 update_stats.py</code> 即可自動產生。
-      </div>`;
+      <div class="story-empty">故事尚未準備好，請稍後再回來查看。</div>`;
     return;
   }
 
   inner.innerHTML = `
     <div class="sub-header">
-      <div class="sub-rule"><span class="rule-line"></span><span class="sub-title">瓦羅的故事集</span><span class="rule-line"></span></div>
+      <div class="sub-rule"><span class="rule-line"></span><h1 class="sub-title">瓦羅的故事集</h1><span class="rule-line"></span></div>
+      <div class="header-actions" style="justify-content:center;margin-top:8px">${renderReadSettingsHtml()}</div>
     </div>
     <div class="story-chapters">
       ${chapters.map((ch, i) => {
@@ -3834,13 +4620,15 @@ function renderStory() {
           <div class="story-chapter" id="story-ch-${ch.session_id}">
             <div class="story-chapter-meta">
               <div class="story-chapter-eyebrow">${esc(chapterOf(ch.session_id))}</div>
-              <button class="story-journal-link" ${act('loadSession', ch.session_id)}>${icon('journal')} 原始日誌</button>
+              <button type="button" class="story-journal-link" ${act('loadSession', ch.session_id)}>${icon('journal')} 原始日誌</button>
             </div>
             <h2 class="story-chapter-title">${esc(ch.title || '')}</h2>
             ${body}
           </div>`;
       }).join('')}
     </div>`;
+  _storyRendered = true;
+  applyReadSettings();
   observeStoryChapters(chapters);
 }
 
@@ -3972,7 +4760,7 @@ function renderQuiz() {
   _quiz = null;
   const head = `
     <div class="sub-header">
-      <div class="sub-rule"><span class="rule-line"></span><span class="sub-title">柏德之門週測</span><span class="rule-line"></span></div>
+      <div class="sub-rule"><span class="rule-line"></span><h1 class="sub-title">柏德之門週測</h1><span class="rule-line"></span></div>
       <div class="qz-week">${wk ? wk.label : ''}</div>
     </div>`;
   if (!qs.length) {
@@ -4056,7 +4844,7 @@ function renderQuizQuestion() {
         <span class="qz-kind">${esc(QUIZ_KIND_LABEL[q.kind] || '')}</span>
         <span class="qz-score"><b id="qz-score-n">${z.score.toLocaleString()}</b> 分${z.practice ? '・練習' : ''}</span>
       </div>
-      <div class="qz-timer" role="progressbar" aria-label="剩餘時間"><div class="qz-timer-bar" id="qz-bar"></div><span id="qz-sec">${limit}</span></div>
+      <div class="qz-timer" id="qz-timer" role="progressbar" aria-label="剩餘時間" aria-valuemin="0" aria-valuemax="${limit}" aria-valuenow="${limit}"><div class="qz-timer-bar" id="qz-bar"></div><span id="qz-sec">${limit}</span></div>
       <h2 class="qz-q">${esc(q.q)}</h2>
       <div class="qz-opts${isChar ? ' qz-opts-char' : ''}">
         ${q.options.map((o, n) => `
@@ -4072,12 +4860,14 @@ function renderQuizQuestion() {
   document.getElementById('quiz-view').scrollTop = 0;
   z.t0 = performance.now();
   z.locked = false;
-  const bar = document.getElementById('qz-bar'), sec = document.getElementById('qz-sec');
+  const bar = document.getElementById('qz-bar'), sec = document.getElementById('qz-sec'), timerEl = document.getElementById('qz-timer');
   _quizTimer = setInterval(() => {
     const el = (performance.now() - z.t0) / 1000;
     const left = Math.max(limit - el, 0);
     bar.style.transform = `scaleX(${left / limit})`;
-    sec.textContent = Math.ceil(left);
+    const leftCeil = Math.ceil(left);
+    sec.textContent = leftCeil;
+    timerEl?.setAttribute('aria-valuenow', String(leftCeil));
     bar.classList.toggle('low', left <= 5);
     if (left <= 0) quizAnswer(-1);
   }, 100);
@@ -4135,7 +4925,7 @@ function renderQuizResult(rec) {
   const inner = document.getElementById('quiz-inner');
   inner.innerHTML = `
     <div class="sub-header">
-      <div class="sub-rule"><span class="rule-line"></span><span class="sub-title">柏德之門週測</span><span class="rule-line"></span></div>
+      <div class="sub-rule"><span class="rule-line"></span><h1 class="sub-title">柏德之門週測</h1><span class="rule-line"></span></div>
       <div class="qz-week">${z.wk.label}</div>
     </div>
     <div class="qz-card qz-intro">
@@ -4183,16 +4973,14 @@ function quizCurrentRecord() {
 }
 
 async function _qzRenderBlob(wk, rec) {
-  const FONT = '"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
-  const crimson = '#7a1515', ink = '#3a3226', mute = '#8a7d63', rule = '#e2d6b4';
+  const FONT = SHARE_THEME.font;
+  const crimson = SHARE_THEME.accent, ink = SHARE_THEME.ink, mute = SHARE_THEME.mute, rule = SHARE_THEME.rule;
   const W = 680, SCALE = 2;
   const cv = document.createElement('canvas');
   cv.width = W * SCALE; cv.height = W * SCALE;
   const ctx = cv.getContext('2d');
   ctx.scale(SCALE, SCALE);
-  ctx.fillStyle = '#f6efdd'; ctx.fillRect(0, 0, W, W);
-  ctx.strokeStyle = '#d9c89b'; ctx.lineWidth = 2; ctx.strokeRect(1, 1, W - 2, W - 2);
-  ctx.strokeStyle = rule; ctx.lineWidth = 1; ctx.strokeRect(16, 16, W - 32, W - 32);
+  _drawShareFrame(ctx, W, W);
   ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
 
   ctx.fillStyle = crimson; ctx.font = `bold 30px ${FONT}`;
@@ -4250,7 +5038,7 @@ async function _qzRenderBlob(wk, rec) {
   ctx.strokeStyle = rule; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(56, 572); ctx.lineTo(W - 56, 572); ctx.stroke();
   ctx.fillStyle = mute; ctx.font = `16px ${FONT}`;
-  ctx.fillText('前進柏德之門・冒險日誌　deromanx.github.io/bg3-journal', W / 2, 610);
+  ctx.fillText(SHARE_THEME.footer, W / 2, 610);
 
   return await new Promise(res => cv.toBlob(res, 'image/png'));
 }
@@ -4311,12 +5099,18 @@ async function shareQuiz() {
   catch (_) { prompt('複製以下成績：', text); }
 }
 
-// 作答中：數字鍵 1–4 選答案，Enter 下一題
+// 作答中：數字鍵 1–4 選答案，揭曉後 Enter 下一題
 function initQuizKeys() {
   document.addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (currentView !== 'quiz' || !_quiz || isModalOpen()) return;
     if (!_quiz.locked && /^[1-4]$/.test(e.key) && +e.key <= _quiz.qs[_quiz.i].options.length) {
       e.preventDefault(); quizAnswer(+e.key - 1);
+      return;
+    }
+    if (e.key === 'Enter' && _quiz.locked && document.getElementById('qz-next')) {
+      e.preventDefault();
+      quizNext();
     }
   });
 }
