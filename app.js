@@ -137,8 +137,19 @@ function updateTitle(prefix) {
   document.title = prefix ? `${prefix}｜前進柏德之門` : BASE_TITLE;
 }
 
+// 封面橫幅：內容往下捲就縮成細條，閱讀時少佔畫面；捲回頂端恢復
+function initHeroCompact() {
+  document.addEventListener('scroll', e => {
+    const t = e.target;
+    if (!(t instanceof Element) || !(t.id === 'session-view' || t.classList.contains('content-scroll'))) return;
+    document.body.classList.toggle('hb-compact', t.scrollTop > 60);
+  }, { capture: true, passive: true });
+}
+initHeroCompact();
+
 function hideAllViews() {
   quizStopTimer();   // 作答中切走：停表，回來時重新從週測首頁開始
+  document.body.classList.remove('hb-compact');
   VIEW_IDS.forEach(id => document.getElementById(id)?.classList.add('hidden'));
 }
 
@@ -429,7 +440,7 @@ function renderAwardCard(sessionId) {
       <div class="aw-item">
         <span class="aw-icon">${icon('skull')}</span>
         <span class="aw-key">最慘時刻</span>
-        <span class="aw-val">${esc(award.worst_moment)}</span>
+        <span class="aw-val aw-val-long">${esc(award.worst_moment)}</span>
       </div>` : '',
   ].filter(Boolean).join('');
 
@@ -792,19 +803,26 @@ function showDeathCause(el) {
 function renderStats() {
   _roastFilter.clear();
   _roastPairFilter = null;
+  _roastFiltered   = null;
+  _roastPage       = 1;
   _roastSort = 'desc';
   _praiseFilter.clear();
   _praisePairFilter = null;
+  _praiseFiltered   = null;
+  _praisePage       = 1;
   _praiseSort = 'desc';
 
   if (_statsRendered) {
+    // 再次進入統計頁：靠北、稱讚兩區的篩選／排序／頁碼一起重置，按鈕狀態與列表同步
     const inner = document.getElementById('stats-inner');
     inner.querySelectorAll('.rq-sort-btn').forEach(btn =>
       btn.classList.toggle('active', btn.dataset.sort === 'desc'));
     inner.querySelectorAll('.rq-filter-btn').forEach(b => b.classList.remove('active'));
     inner.querySelector('#rq-clear-btn')?.classList.add('hidden');
+    inner.querySelector('#pq-clear-btn')?.classList.add('hidden');
     inner.querySelectorAll('.rg-arrow-group.rg-active').forEach(el => el.classList.remove('rg-active'));
     applyRoastGrid();
+    applyPraiseGrid();
     return;
   }
 
@@ -966,13 +984,11 @@ function renderStats() {
           <span class="dr-char">${esc(c.char)}</span>
           <span class="dr-player">${esc(c.player)}</span>
         </div>
-        <div class="dr-record">
-          <span class="dr-w">${count} 次</span>
-        </div>
+        <div class="dr-record"></div>
         <div class="dr-bar-wrap">
           <div class="dr-bar" style="width:0" data-w="${pct}%"></div>
         </div>
-        <div class="dr-pct">${count}</div>
+        <div class="dr-pct">${count} 次</div>
       </div>`;
   }).join('');
 
@@ -1011,7 +1027,6 @@ function renderStats() {
     </div>
 
     <div class="stat-group" id="stat-death">
-      <div class="stat-group-title">${icon('skull')} 死亡紀錄</div>
       <div class="stats-section">
         <div class="stats-section-title-row">
           <div class="stats-section-title">各角色死亡次數</div>
@@ -1024,7 +1039,6 @@ function renderStats() {
     </div>
 
     <div class="stat-group" id="stat-mvp">
-      <div class="stat-group-title">${icon('trophy')} MVP 排行</div>
       <div class="stats-section">
         <div class="stats-section-title">各集 MVP 獲選次數</div>
         <div class="duel-board">${mvpRows}</div>
@@ -1033,7 +1047,6 @@ function renderStats() {
 
     ${duelRows ? `
     <div class="stat-group" id="stat-duel">
-      <div class="stat-group-title">${icon('swords')} 決鬥統計</div>
       <div class="stats-section">
         <div class="stats-section-title">決鬥戰績排行</div>
         <div class="duel-board">${duelRows}</div>
@@ -1048,22 +1061,27 @@ function renderStats() {
     </div>` : ''}
 
     <div class="stat-group" id="stat-roast">
-      <div class="stat-group-title">${icon('chat')} 靠北統計</div>
       ${renderRoastSection()}
     </div>
 
     <div class="stat-group" id="stat-praise">
-      <div class="stat-group-title">${icon('star')} 稱讚統計</div>
       ${renderPraiseSection()}
     </div>
 
     <div class="stat-group" id="stat-activity">
-      <div class="stat-group-title">${icon('trend')} 角色活躍度</div>
       ${renderGrowthGrid(chars)}
     </div>`;
 
   _statsRendered = true;
-  requestAnimationFrame(() => { initStatsAnimations(inner); ffInit(); initStatsScrollSpy(inner); });
+  requestAnimationFrame(() => {
+    initStatsAnimations(inner); ffInit(); initStatsScrollSpy(inner);
+    // 對戰組合表超出寬度時加右緣淡出提示；捲到最右就拿掉
+    inner.querySelectorAll('.matchup-wrap').forEach(w => {
+      const upd = () => w.classList.toggle('is-scrollable', w.scrollWidth - w.clientWidth - w.scrollLeft > 4);
+      upd();
+      w.addEventListener('scroll', upd, { passive: true });
+    });
+  });
 }
 
 // 統計頁跳轉列（sticky）標示目前所在區塊
@@ -1146,6 +1164,7 @@ function initStatsAnimations(container) {
                 }
               };
               path.addEventListener('transitionend', onEnd);
+              setTimeout(() => path.setAttribute('marker-end', 'url(#rg-ah)'), 1300);
             }, i * 90);
           });
         }));
@@ -1216,27 +1235,19 @@ function renderFriendlyFire() {
     const epLabel = sRef ? `第 ${inc.session} 集・${sRef.title}` : `第 ${inc.session} 集`;
     return `
     <div class="ff-card" data-perp="${esc(inc.perp)}" data-victim="${esc(inc.victim)}" data-idx="${idx}">
-      <div class="ff-actors">
-        <div class="ff-actor">
-          <div class="ff-av av-${esc(inc.perp)}">
-            ${avImg(inc.perp)}
-          </div>
+      <div class="ff-head">
+        <span class="ff-who" title="兇手">
+          <span class="ff-av av-${esc(inc.perp)}">${avImg(inc.perp)}</span>
           <span class="ff-name ff-perp">${esc(inc.perp)}</span>
-          <span class="ff-role">兇手</span>
-        </div>
-        <div class="ff-arrow">→</div>
-        <div class="ff-actor">
-          <div class="ff-av av-${esc(inc.victim)}">
-            ${avImg(inc.victim)}
-          </div>
+        </span>
+        <span class="ff-arrow" aria-label="傷到">→</span>
+        <span class="ff-who" title="受害者">
+          <span class="ff-av av-${esc(inc.victim)}">${avImg(inc.victim)}</span>
           <span class="ff-name ff-victim">${esc(inc.victim)}</span>
-          <span class="ff-role">受害者</span>
-        </div>
-      </div>
-      <div class="ff-meta">
-        <span class="ff-chapter">${esc(epLabel)}</span>
+        </span>
         <span class="ff-method">${esc(inc.method)}</span>
       </div>
+      <div class="ff-chapter">${esc(epLabel)}</div>
       <p class="ff-desc">${esc(inc.desc)}</p>
     </div>`;
   }).join('');
@@ -1346,10 +1357,10 @@ function renderMatchupSplits(matchupData) {
     const [wa, wb] = m.wins;
     const d = m.draws || 0;
     const decisive = wa + wb;
-    const pctA = decisive ? (wa / decisive * 100).toFixed(1) : 50;
+    const pctA = decisive ? Math.round(wa / decisive * 100) : 50;
     const avA = `<div class="msp-av av-${esc(ca)}">${avImg(ca)}</div>`;
     const avB = `<div class="msp-av av-${esc(cb)}">${avImg(cb)}</div>`;
-    const pctB = (100 - pctA).toFixed(1);
+    const pctB = 100 - pctA;
     return `
       <div class="msp-row">
         <div class="msp-av-group">${avA}<span class="msp-name msp-a">${esc(ca)}</span></div>
@@ -1409,7 +1420,8 @@ function _sortedQuotes(quotes) {
 
 function setRoastSort(mode) {
   _roastSort = mode;
-  document.querySelectorAll('.rq-sort-btn').forEach(btn => {
+  // 稱讚區按鈕也帶 rq-* class（共用樣式），選取一律限定在靠北區，避免兩區互相干擾
+  document.querySelectorAll('#rq-section .rq-sort-btn').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.sort === mode);
   });
   _roastPage = 1;
@@ -1459,7 +1471,7 @@ function clearRoastFilter() {
   _roastPairFilter = null;
   _roastFiltered   = null;
   _roastPage       = 1;
-  document.querySelectorAll('.rq-filter-btn').forEach(btn => btn.classList.remove('active'));
+  document.querySelectorAll('#rq-section .rq-filter-btn').forEach(btn => btn.classList.remove('active'));
   document.querySelectorAll('.rg-arrow-group.rg-active').forEach(el => el.classList.remove('rg-active'));
   const clearBtn = document.getElementById('rq-clear-btn');
   if (clearBtn) clearBtn.classList.add('hidden');
@@ -1476,7 +1488,7 @@ function filterRoastQuotes(charName) {
     _roastFilter.add(charName);
   }
 
-  document.querySelectorAll('.rq-filter-btn').forEach(btn => {
+  document.querySelectorAll('#rq-section .rq-filter-btn').forEach(btn => {
     btn.classList.toggle('active', _roastFilter.has(btn.dataset.char));
   });
 
@@ -1508,7 +1520,7 @@ function filterRoastByPair(from, to) {
   _roastFilter.clear();
   _roastPairFilter = { from, to };
 
-  document.querySelectorAll('.rq-filter-btn').forEach(btn => btn.classList.remove('active'));
+  document.querySelectorAll('#rq-section .rq-filter-btn').forEach(btn => btn.classList.remove('active'));
   document.querySelectorAll('.rg-arrow-group.rg-active').forEach(el => el.classList.remove('rg-active'));
   const activeArrow = document.querySelector(`.rg-arrow-group[data-pair="${esc(from)}→${esc(to)}"]`);
   if (activeArrow) activeArrow.classList.add('rg-active');
@@ -1593,6 +1605,7 @@ function openQuoteModal(kind, q) {
   document.getElementById(`${pfx}-quote`).textContent = q.quote ? `「${q.quote}」` : '';
   document.getElementById(`${pfx}-desc`).textContent  = q.desc || '';
 
+  overlay.classList.remove(`${pfx}-closing`);   // 關閉淡出中又重開：取消關閉
   overlay.classList.add(`${pfx}-open`);
   document.addEventListener('keydown', _qmEscHandlers[kind]);
   _modalOpened(overlay, kind === 'roast' ? '靠北語錄' : '稱讚語錄');
@@ -1605,10 +1618,17 @@ function closeQuoteModal(kind) {
   document.removeEventListener('keydown', _qmEscHandlers[kind]);
   _modalClosed(overlay);
   overlay.classList.add(`${pfx}-closing`);
-  overlay.addEventListener('transitionend', (e) => {
+  _afterClose(overlay, pfx);
+}
+
+// 彈窗淡出結束才移除 open。淡出途中若又被打開（closing 已被拿掉），就不要關。
+function _afterClose(overlay, pfx) {
+  const onEnd = e => {
     if (e.target !== overlay) return;
-    overlay.classList.remove(`${pfx}-open`, `${pfx}-closing`);
-  }, { once: true });
+    overlay.removeEventListener('transitionend', onEnd);
+    if (overlay.classList.contains(`${pfx}-closing`)) overlay.classList.remove(`${pfx}-open`, `${pfx}-closing`);
+  };
+  overlay.addEventListener('transitionend', onEnd);
 }
 
 // ── 死法輪盤 Modal（角色 death_notes 隨機抽一句，真圓盤旋轉） ──
@@ -1754,6 +1774,7 @@ function openDeathRoulette() {
   document.getElementById('dro-result').innerHTML = '<div class="dro-result-hint">轉動輪盤，看看誰又死了</div>';
   _droBuildWheel(_droPool());
   const overlay = document.getElementById('dro-overlay');
+  overlay.classList.remove('dro-closing');
   overlay.classList.add('dro-open');
   document.addEventListener('keydown', _droEscHandler);
   _modalOpened(overlay, '死法輪盤');
@@ -1765,10 +1786,7 @@ function closeDeathRoulette() {
   document.removeEventListener('keydown', _droEscHandler);
   _modalClosed(overlay);
   overlay.classList.add('dro-closing');
-  overlay.addEventListener('transitionend', e => {
-    if (e.target !== overlay) return;
-    overlay.classList.remove('dro-open', 'dro-closing');
-  }, { once: true });
+  _afterClose(overlay, 'dro');
 }
 
 function spinDeathRoulette() {
@@ -1939,6 +1957,7 @@ function openRivalryPoster(charA, charB) {
     <div class="rv-hl-list">${hlHtml}</div>`;
 
   const overlay = document.getElementById('rv-overlay');
+  overlay.classList.remove('rv-closing');
   overlay.classList.add('rv-open');
   document.addEventListener('keydown', _rvEscHandler);
   _modalOpened(overlay, `宿敵對戰：${charA} VS ${charB}`);
@@ -1950,10 +1969,7 @@ function closeRivalryPoster() {
   document.removeEventListener('keydown', _rvEscHandler);
   _modalClosed(overlay);
   overlay.classList.add('rv-closing');
-  overlay.addEventListener('transitionend', e => {
-    if (e.target !== overlay) return;
-    overlay.classList.remove('rv-open', 'rv-closing');
-  }, { once: true });
+  _afterClose(overlay, 'rv');
 }
 
 async function _rvRenderBlob(data) {
@@ -2370,11 +2386,11 @@ function renderRoastArrowGraph(charNames, roastMap, maxCell) {
   ).join('');
 
   const defs = `<defs>
-    <marker id="rg-ah" markerWidth="7" markerHeight="5" refX="6" refY="2.5" orient="auto">
-      <polygon points="0 0, 7 2.5, 0 5" fill="#c9a84c"/>
+    <marker id="rg-ah" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="10" refX="10" refY="5" orient="auto">
+      <polygon points="0 0, 12 5, 0 10" fill="#b8913a"/>
     </marker>
-    <marker id="rg-ah-hidden" markerWidth="7" markerHeight="5" refX="6" refY="2.5" orient="auto">
-      <polygon points="0 0, 7 2.5, 0 5" fill="none"/>
+    <marker id="rg-ah-hidden" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="10" refX="10" refY="5" orient="auto">
+      <polygon points="0 0, 12 5, 0 10" fill="none"/>
     </marker>
     ${clipPaths}
   </defs>`;
@@ -2401,6 +2417,8 @@ function renderRoastArrowGraph(charNames, roastMap, maxCell) {
       const t = v / maxCell;
       const sw = (0.7 + 4.3 * t).toFixed(1);
       const pair = `${from.name}→${to.name}`;
+      // 次數標籤放在曲線中點（二次貝茲 t=0.5）
+      const lx = 0.25 * sx + 0.5 * mx + 0.25 * tx, ly = 0.25 * sy + 0.5 * my + 0.25 * ty;
       const d = `M ${sx.toFixed(1)},${sy.toFixed(1)} Q ${mx.toFixed(1)},${my.toFixed(1)} ${tx.toFixed(1)},${ty.toFixed(1)}`;
       arrows.push(`<g class="rg-arrow-group rg-clickable"
         data-pair="${esc(pair)}"
@@ -2414,6 +2432,7 @@ function renderRoastArrowGraph(charNames, roastMap, maxCell) {
           d="${d}"
           stroke="transparent" stroke-width="24"
           fill="none"/>
+        <text class="rg-count" x="${lx.toFixed(1)}" y="${(ly + 3.5).toFixed(1)}" text-anchor="middle">${v}</text>
       </g>`);
     });
   });
@@ -2528,7 +2547,7 @@ function renderPraiseSection() {
   return `
     <div class="stats-section">
       <div class="stats-section-title">互相稱讚排行</div>
-      <div class="roast-meta">全 ${sessions.filter(s => !s.placeholder).length} 集共計 <strong>${total}</strong> 次記錄在案的稱讚事件</div>
+      <div class="roast-meta">全 ${sessions.filter(s => !s.placeholder).length} 集共 <strong>${_praiseAll().length}</strong> 則稱讚；按「誰誇誰」逐對計算共 <strong>${total}</strong> 次</div>
       <div class="roast-columns">
         <div class="roast-col">
           <div class="roast-col-title">${icon('star')} 被稱讚次數</div>
@@ -2962,7 +2981,7 @@ function renderRoastSection() {
   return `
     <div class="stats-section">
       <div class="stats-section-title">互相靠北排行</div>
-      <div class="roast-meta">全 ${sessions.filter(s => !s.placeholder).length} 集共計 <strong>${roastStats.total || 0}</strong> 次記錄在案的靠北事件</div>
+      <div class="roast-meta">全 ${sessions.filter(s => !s.placeholder).length} 集共 <strong>${_roastAll().length}</strong> 則靠北；按「誰罵誰」逐對計算共 <strong>${roastStats.total || 0}</strong> 次</div>
 
       <div class="roast-columns">
         <div class="roast-col">
@@ -3010,25 +3029,37 @@ function renderMilestones() {
     custom:      '特殊事件',
   };
 
-  inner.innerHTML = `
-    <div class="sub-header">
-      <div class="sub-rule"><span class="rule-line"></span><span class="sub-title">里 程 碑</span><span class="rule-line"></span></div>
-    </div>
+  // 類型篩選列：依數量排序，附各類筆數
+  const typeCounts = {};
+  milestones.forEach(m => { const t = typeLabel[m.type] ? m.type : 'custom'; typeCounts[t] = (typeCounts[t] || 0) + 1; });
+  const chips = [['all', '全部', milestones.length],
+    ...Object.entries(typeCounts).sort((a, b) => b[1] - a[1]).map(([t, n]) => [t, typeLabel[t].replace(/ /g, ''), n])]
+    .map(([t, label, n]) => `<button class="ms-chip${t === 'all' ? ' active' : ''}" data-ms-type="${t}" ${act('setMilestoneFilter', t)}>${label}<span class="ms-chip-n">${n}</span></button>`)
+    .join('');
 
-    <div class="timeline">
-      ${milestones.length
-        ? milestones.map(m => {
-            const sRef = m.session_id ? sessions.find(s => s.id === m.session_id) : null;
-            const msTip = sRef
-              ? `第 ${m.session_id} 集《${sRef.title}》${m.date ? '\n' + m.date.replace(/-/g,'.') : ''}`
-              : (m.date || '');
-            return `
-          <div class="ms-item"${msTip ? ` data-tip="${esc(msTip)}"` : ''}>
-            <div class="ms-dot ms-dot-${m.type || 'custom'}">${m.icon || '✦'}</div>
+  // 依月份分段：月份變了就插一條分隔
+  let lastMonth = '';
+  const items = milestones.map(m => {
+    const sRef = m.session_id ? sessions.find(s => s.id === m.session_id) : null;
+    const msTip = sRef
+      ? `第 ${m.session_id} 集《${sRef.title}》${m.date ? '\n' + m.date.replace(/-/g,'.') : ''}`
+      : (m.date || '');
+    const type = typeLabel[m.type] ? m.type : 'custom';
+    const month = (m.date || '').slice(0, 7);
+    let divider = '';
+    if (month && month !== lastMonth) {
+      lastMonth = month;
+      const [y, mo] = month.split('-');
+      divider = `<div class="ms-month" data-month="${month}">${y} 年 ${parseInt(mo)} 月</div>`;
+    }
+    return `${divider}
+          <div class="ms-item" data-ms-type="${type}" data-month="${month}"${msTip ? ` data-tip="${esc(msTip)}"` : ''}>
+            <div class="ms-dot ms-dot-${type}">${m.icon || '✦'}</div>
             <div class="ms-content">
               <div class="ms-meta">
-                <span class="ms-badge ms-badge-${m.type || 'custom'}">${typeLabel[m.type] || '特殊事件'}</span>
+                <span class="ms-badge ms-badge-${type}">${typeLabel[type]}</span>
                 <span class="ms-date">${(m.date || '').replace(/-/g, '.')}</span>
+                ${m.session_id ? `<span class="ms-ep">第 ${m.session_id} 集</span>` : ''}
               </div>
               <div class="ms-title">${esc(m.title || '')}</div>
               ${m.desc ? `<div class="ms-desc">${esc(m.desc)}</div>` : ''}
@@ -3037,18 +3068,44 @@ function renderMilestones() {
                 : ''}
             </div>
           </div>`;
-          }).join('')
-        : '<p class="empty-note">尚無里程碑。請在 data/milestones.json 新增記錄。</p>'
-      }
+  }).join('');
+
+  inner.innerHTML = `
+    <div class="sub-header">
+      <div class="sub-rule"><span class="rule-line"></span><span class="sub-title">里 程 碑</span><span class="rule-line"></span></div>
+    </div>
+    ${milestones.length ? `<nav class="ms-filter" aria-label="里程碑類型">${chips}</nav>` : ''}
+    <div class="timeline">
+      ${milestones.length ? items : '<p class="empty-note">尚無里程碑。請在 data/milestones.json 新增記錄。</p>'}
     </div>`;
 
-  // Stagger entrance animation
+  // 進場動畫：只錯開前 12 筆，避免 100 多筆時最後一筆要等好幾秒才出現
   requestAnimationFrame(() => {
     inner.querySelectorAll('.ms-item').forEach((el, i) => {
-      el.style.animationDelay = `${i * 75}ms`;
+      el.style.animationDelay = `${Math.min(i, 12) * 60}ms`;
       el.classList.add('ms-enter');
     });
   });
+}
+
+// 里程碑類型篩選：隱藏不符的項目，月份分隔只在該月還有可見項目時顯示
+function setMilestoneFilter(type) {
+  const inner = document.getElementById('milestones-inner');
+  if (!inner) return;
+  inner.querySelectorAll('.ms-chip').forEach(b => {
+    const on = b.dataset.msType === type;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  const visibleMonths = new Set();
+  inner.querySelectorAll('.ms-item').forEach(el => {
+    const show = type === 'all' || el.dataset.msType === type;
+    el.classList.toggle('hidden', !show);
+    el.classList.remove('ms-enter');
+    if (show) visibleMonths.add(el.dataset.month);
+  });
+  inner.querySelectorAll('.ms-month').forEach(el => el.classList.toggle('hidden', !visibleMonths.has(el.dataset.month)));
+  document.getElementById('milestones-view')?.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 // ══════════════════════════════════════════════════════════
@@ -3280,8 +3337,7 @@ function renderCharacters(charName) {
   const quotesExtra = Math.max(0, allQuotes.length - CP_QUOTES_CAP);
   const quotesHtml = allQuotes.map((q, i) => `
     <div class="cp-quote-card${i < quotesExtra ? ' cp-quote-extra' : ''}">
-      <div class="cp-qmark">「</div>
-      <blockquote class="cp-qtext">${esc(q.text)}</blockquote>
+      <blockquote class="cp-qtext">「${esc(q.text)}」</blockquote>
       <div class="cp-qsession">S${q.session}</div>
     </div>`).join('');
   const quotesToggle = quotesExtra > 0 ? `
@@ -3374,11 +3430,20 @@ function toggleCharQuotes(btn) {
   btn.textContent = expanded ? btn.dataset.less : btn.dataset.more;
 }
 
+// 說話者＝最靠近冒號（最後出現）的名字：「眼看…貓咕咕還在地上笑，卡拉克友善詢問」→ 卡拉克。
+// 舊版依名冊順序取第一個命中的名字，前綴敘述提到別人時頭像會配錯人（S17、S18）。
+// 同位置結束時取較長的名字（全名優先於單字簡稱）。
 function resolveChar(name) {
+  let best = null, bestEnd = -1, bestLen = 0;
   for (const key of Object.keys(CHAR_ROSTER)) {
-    if (name.includes(key)) return CHAR_ROSTER[key];
+    const i = name.lastIndexOf(key);
+    if (i < 0) continue;
+    const end = i + key.length;
+    if (end > bestEnd || (end === bestEnd && key.length > bestLen)) {
+      best = CHAR_ROSTER[key]; bestEnd = end; bestLen = key.length;
+    }
   }
-  return null;
+  return best;
 }
 
 // ── 對話（p / li / li2 共用） ─────────────────────────────
@@ -3497,6 +3562,9 @@ function renderContent(items) {
 function renderInline(text) {
   let s = esc(text);
   s = s.replace(/「([^」]*)」/g, '<span class="dialogue">「$1」</span>');
+  // 原文貼的網址（IG、YouTube 等）轉成可點連結；esc 後只剩安全字元，網址到空白或全形標點為止
+  s = s.replace(/https?:\/\/[^\s<>"'「」，。、）)]+/g,
+    u => `<a class="inline-link" href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
   return s;
 }
 
@@ -3529,7 +3597,7 @@ const ACTIONS = {
   openRivalryPoster, closeRivalryPoster, copyRivalryImage,
   setRoastPage, setRoastSort, filterRoastQuotes, filterRoastByPair, clearRoastFilter,
   setPraisePage, setPraiseSort, filterPraiseQuotes, clearPraiseFilter,
-  ffSetFilter, ffSetSort, ffExpand,
+  ffSetFilter, ffSetSort, ffExpand, setMilestoneFilter,
   renderQuiz, startQuiz, quizAnswer, quizNext, shareQuiz, copyQuizImage,
 };
 // 需要觸發元素本身的 handler（舊寫法傳 this）
@@ -3942,8 +4010,9 @@ const quizReduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').ma
 
 function startQuiz(practice) {
   const wk = quizRound();
+  // locked：倒數 3、2、1 期間題目還沒出現，數字鍵不能作答（renderQuizQuestion 才解鎖）
   const z = _quiz = { wk, qs: pickRoundQuiz(quizBank, wk), i: 0, answers: [], score: 0, streak: 0,
-                      practice: !!practice || !!quizSaved(wk.key) };
+                      practice: !!practice || !!quizSaved(wk.key), locked: true };
   if (quizReduceMotion()) { renderQuizQuestion(); return; }
   const inner = document.getElementById('quiz-inner');
   inner.innerHTML = '<div class="qz-countdown" aria-live="assertive"><span>3</span></div>';

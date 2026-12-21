@@ -200,10 +200,14 @@ def update_awards(awards, result, sid):
         awards[str(sid)] = {**existing, **entry}
     return awards
 
+# 網站 renderMilestones() 有樣式與標籤的類型；LLM 回其他值（曾出現 "story"）一律歸 custom
+MILESTONE_TYPES = {"start", "boss", "location", "achievement", "death", "item", "custom"}
+
 def update_milestones(milestones, result, sid, session):
     for m in result.get("milestones", []):
+        mtype = m.get("type", "custom")
         milestones.append({
-            "type":       m.get("type", "custom"),
+            "type":       mtype if mtype in MILESTONE_TYPES else "custom",
             "icon":       m.get("icon", "✦"),
             "title":      m.get("title", ""),
             "desc":       m.get("desc", ""),

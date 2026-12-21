@@ -79,7 +79,7 @@
   --qz-c0: #7a1515;  --qz-c1: #163258;  --qz-c2: #7a5a10;  --qz-c3: #3d6b35;
   /* ── 設計規範 token（新樣式一律從這裡取值，勿寫散值） ── */
   /* 字級：內文/介面 8 級 + 大字 5 級（大數字、裝飾符號）。9–11px 僅限圖表內部刻度 */
-  --fs-1: 12px;  --fs-2: 13px;  --fs-3: 14px;  --fs-4: 15px;
+  --fs-1: 13px;  --fs-2: 13.5px;  --fs-3: 14px;  --fs-4: 15px;
   --fs-5: 16px;  --fs-6: 18px;  --fs-7: 20px;  --fs-8: 24px;
   --fs-d1: 28px; --fs-d2: 32px; --fs-d3: 40px; --fs-d4: 52px; --fs-d5: 72px;
   /* 圓角 */
@@ -303,7 +303,7 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 }
 
 .session-item.active .item-title { color: var(--gold-bright); }
-.session-item.placeholder .item-title { color: var(--gold-dim); font-style: italic; font-weight: 400; }
+.session-item.placeholder .item-title { color: var(--gold-dim); font-style: normal; font-weight: 400; }
 
 /* 側欄底部 */
 .sidebar-footer {
@@ -651,7 +651,7 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
   color: var(--ink-light);
   opacity: 0.85;
   margin-bottom: 28px;
-  font-style: italic;
+  font-style: normal;
 }
 
 /* ⚜ 橫線裝飾 */
@@ -702,7 +702,7 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
   text-align: center;
   color: var(--ink-light);
   margin-top: 80px;
-  font-style: italic;
+  font-style: normal;
 }
 #session-body .body-status-error { color: var(--crimson); }
 
@@ -834,7 +834,7 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
   color: var(--purple-ink);
   font-size: var(--fs-5);
   line-height: 1.85;
-  font-style: italic;
+  font-style: normal;
   clear: both;
 }
 
@@ -852,7 +852,7 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 /* ── 對話引號（藍墨水斜體） */
 .dialogue {
   color: var(--blue-ink);
-  font-style: italic;
+  font-style: normal;
 }
 
 /* ── 插圖（奇幻雙層相框） */
@@ -1296,7 +1296,7 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 .empty-note {
   text-align: center;
   color: var(--ink-light);
-  font-style: italic;
+  font-style: normal;
   padding: 60px 0;
   font-size: var(--fs-3);
 }
@@ -1607,7 +1607,7 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 }
 
 .aw-quote {
-  font-style: italic;
+  font-style: normal;
   color: var(--crimson);
 }
 
@@ -1616,7 +1616,7 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
   grid-row: 3;
   font-size: var(--fs-1);
   color: var(--ink-light);
-  font-style: italic;
+  font-style: normal;
   margin-top: 2px;
 }
 
@@ -2007,11 +2007,11 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 .dro-result-ep-plain { font-size: var(--fs-2); color: var(--gold-dim); opacity: 0.7; }
 .dro-result-hl {
   font-size: var(--fs-3); color: var(--gold-dim); line-height: 1.6;
-  opacity: 0.85; font-style: italic;
+  opacity: 0.85; font-style: normal;
   border-left: 2px solid var(--gold-border);
   padding-left: 12px;
 }
-.dro-result-hint { font-size: var(--fs-2); color: var(--gold-dim); opacity: 0.7; font-style: italic; }
+.dro-result-hint { font-size: var(--fs-2); color: var(--gold-dim); opacity: 0.7; font-style: normal; }
 
 .dro-actions { display: flex; gap: 12px; justify-content: center; }
 .dro-btn {
@@ -2127,7 +2127,7 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
   color: var(--crimson); border: 1px solid rgba(122,21,21,0.3);
   border-radius: var(--r-md); padding: 1px 6px; margin-right: 8px; vertical-align: middle;
 }
-.rv-hl-empty { font-size: var(--fs-2); color: var(--ink-light); font-style: italic; text-align: center; }
+.rv-hl-empty { font-size: var(--fs-2); color: var(--ink-light); font-style: normal; text-align: center; }
 
 .rv-dialog .qm-copy {
   border: 1px solid rgba(122,21,21,0.35);
@@ -2276,7 +2276,7 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
   align-items: baseline;
   gap: 4px 8px;
 }
-.dtl-cap-hint { color: var(--ink-light); font-style: italic; }
+.dtl-cap-hint { color: var(--ink-light); font-style: normal; }
 .dtl-cap-who { font-weight: 700; color: var(--ink); }
 .dtl-cap-sid {
   font-family: 'Cinzel', serif;
@@ -2284,7 +2284,7 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
   font-weight: 600;
   color: var(--crimson);
 }
-.dtl-cap-cause { color: var(--ink-mid); font-style: italic; width: 100%; }
+.dtl-cap-cause { color: var(--ink-mid); font-style: normal; width: 100%; }
 
 .dtl-hint {
   margin-top: 8px;
@@ -3646,7 +3646,7 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
   font-size: var(--fs-4);
   line-height: 1.7;
   color: var(--ink);
-  font-style: italic;
+  font-style: normal;
   quotes: none;
   margin: 0;
 }
@@ -3705,7 +3705,7 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
   font-size: var(--fs-4);
   line-height: 1.80;
   color: var(--ink-mid);
-  font-style: italic;
+  font-style: normal;
   margin-bottom: 16px;
 }
 
@@ -4088,7 +4088,7 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 .praise-quote-card .rq-quote {
   color: #7a5610;
   font-size: var(--fs-3);
-  font-style: italic;
+  font-style: normal;
   letter-spacing: var(--ls-tight);
 }
 .praise-quote-card .rq-text { color: var(--ink-mid); }
@@ -4571,7 +4571,7 @@ a:focus-visible {
 .session-item.read:not(.active) .item-title {
   color: rgba(var(--gold-rgb),0.60);
   font-weight: 400;
-  font-style: italic;
+  font-style: normal;
 }
 
 /* ══════════════════════════════════════════════════════════
@@ -4872,7 +4872,7 @@ a:focus-visible {
 .pm-quote {
   font-size: var(--fs-6);
   font-weight: 700;
-  font-style: italic;
+  font-style: normal;
   color: #1a4d2e;
   line-height: 1.55;
   margin-bottom: 16px;
@@ -5226,3 +5226,219 @@ a:focus-visible {
   .qz-countdown span, .qz-play .qz-q, .qz-play .qz-opt, .qz-opt.is-right, .qz-opt.is-wrong,
   .qz-verdict, .qz-gain, .qz-timer-bar.low, .qz-grid-anim i, .qz-rank-reveal { animation: none; }
 }
+
+/* ══════════════════════════════════════════════════════════
+   2026-12-21 介面優化（UI review 19 項）
+   放在檔尾，同權重時覆蓋前面的規則
+   ══════════════════════════════════════════════════════════ */
+
+/* 5. 封面橫幅：往下捲時縮成細條 */
+#hero-band { transition: height 0.25s ease; }
+#hero-band .hb-cast { transition: opacity 0.2s ease; }
+body.hb-compact #hero-band { height: 52px; }
+body.hb-compact #hero-band .hb-cast { opacity: 0; }
+body.hb-compact #hero-band .hb-text { bottom: 50%; transform: translateY(50%); }
+@media (max-width: 720px) {
+  body.hb-compact #hero-band { height: 48px; }
+  body.hb-compact #sidebar-toggle { top: 3px; }
+  #sidebar-toggle { transition: top 0.25s ease; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #hero-band, #hero-band .hb-cast, #sidebar-toggle { transition: none; }
+}
+
+/* 8. 統計跳轉列貼齊捲動區頂端（捲動區有上內距，sticky 會被內縮，內容從縫隙露出） */
+.stats-jumpnav { top: -40px; }
+@media (max-width: 720px) { .stats-jumpnav { top: -32px; } }
+
+/* 2. 手機跳轉列：拿掉圖示、縮內距，七顆一排放得下；放不下時右緣淡出提示可滑 */
+@media (max-width: 520px) {
+  .stats-jumpnav { gap: 4px; padding: 8px 0; justify-content: space-between;
+    -webkit-mask-image: linear-gradient(to right, #000 92%, transparent);
+            mask-image: linear-gradient(to right, #000 92%, transparent); }
+  .sjn-btn { padding: 6px 7px; letter-spacing: 0; flex: 1 0 auto; }
+  .sjn-btn .ico { display: none; }
+}
+@media (max-width: 400px) {
+  .stats-jumpnav { -webkit-mask-image: none; mask-image: none; }
+}
+
+/* 11. 移除黑色分組大標題後，分組之間改用留白＋細線分隔 */
+.stat-group + .stat-group {
+  border-top: 1px solid rgba(var(--edge-rgb),0.22);
+  padding-top: 40px;
+}
+
+/* 1. 手機死亡卡：一張一列，頭像＋名字在左、次數在右，死因說明在下 */
+@media (max-width: 520px) {
+  .death-grid { grid-template-columns: 1fr; gap: 10px; }
+  .death-card {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    column-gap: 12px;
+    align-items: center;
+    text-align: left;
+    padding: 14px 16px;
+  }
+  .death-card .dc-avatar { grid-column: 1; grid-row: 1 / 3; margin: 0; }
+  .death-card .dc-name-wrap { grid-column: 2; grid-row: 1 / 3; margin: 0; }
+  .death-card .dc-skull { display: none; }
+  .death-card .dc-count { grid-column: 3; grid-row: 1; text-align: right; font-size: var(--fs-d2); margin: 0; }
+  .death-card .dc-unit { grid-column: 3; grid-row: 2; text-align: right; letter-spacing: 0; }
+  .death-card .dc-downed { grid-column: 1 / -1; grid-row: 3; margin-top: 8px; letter-spacing: 0; }
+  .death-card .dc-narrative { grid-column: 1 / -1; grid-row: 4; font-size: var(--fs-3); margin-top: 10px; }
+}
+
+/* 3. 對戰勝率一覽：手機不截斷名字與百分比 */
+@media (max-width: 720px) {
+  .msp-av-group { width: auto; flex-shrink: 0; }
+  .msp-name { white-space: nowrap; }
+  .msp-pct { width: auto; min-width: 30px; }
+}
+
+/* 4. 對戰組合表：手機收窄（藏玩家名），仍超寬時右緣淡出提示可橫滑 */
+@media (max-width: 520px) {
+  .matchup-matrix { min-width: 0; }
+  .mm-rplayer { display: none; }
+  .mm-row-hdr { padding-left: 4px; padding-right: 4px; }
+  .mm-rav, .mm-hav { width: 26px; height: 26px; }
+  .mm-hchar, .mm-rchar { font-size: var(--fs-1); }
+  .matchup-wrap.is-scrollable {
+    -webkit-mask-image: linear-gradient(to right, #000 88%, transparent);
+            mask-image: linear-gradient(to right, #000 88%, transparent);
+  }
+}
+
+/* 6 + 10. 友傷卡片精簡：兇手 → 受害者、手法同一行 */
+.ff-list { gap: 10px; }
+.ff-card { padding: 12px 16px; }
+.ff-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-bottom: 6px;
+}
+.ff-who { display: inline-flex; align-items: center; gap: 8px; }
+.ff-card .ff-av { width: 32px; height: 32px; border-width: 1.5px; }
+.ff-card .ff-name { font-size: var(--fs-4); letter-spacing: 0; }
+.ff-card .ff-arrow { flex: 0 0 auto; font-size: var(--fs-5); }
+.ff-card .ff-method {
+  margin-left: auto;
+  padding: 2px 8px;
+  border: 1px solid rgba(200,60,60,0.35);
+  font-size: var(--fs-2);
+  white-space: nowrap;
+}
+.ff-card .ff-chapter { margin-bottom: 4px; font-size: var(--fs-2); letter-spacing: 0; color: rgba(var(--gold-rgb),0.62); }
+.ff-card .ff-desc { font-size: var(--fs-3); }
+@media (min-width: 1024px) {
+  .ff-card .ff-name { font-size: var(--fs-5); }
+  .ff-card .ff-desc { font-size: var(--fs-4); }
+}
+
+/* 7. 排行數字與「次」不拆行 */
+.rb-row, .ib-row { grid-template-columns: 36px 1fr minmax(48px, auto); }
+.rb-count, .ib-count { white-space: nowrap; }
+
+/* 12. 排序鈕：選中狀態要看得出來；篩選頭像未選人時全亮 */
+.rq-sort-btn { opacity: 1; color: var(--ink-light); }
+.rq-sort-btn.active {
+  color: var(--crimson);
+  border-color: var(--crimson-lt);
+  background: rgba(122,21,21,0.10);
+  font-weight: 700;
+}
+.rq-filter-row:not(:has(.rq-filter-btn.active)) .rq-filter-btn { opacity: 1; }
+
+/* 13. 關係圖：線上標次數（桌機），手機字太小就藏，點線一樣能篩選 */
+.rg-count {
+  font-family: 'Cinzel', serif;
+  font-size: 11px;
+  font-weight: 700;
+  fill: var(--ink-mid);
+  paint-order: stroke;
+  stroke: #f5e8cf;
+  stroke-width: 3.5px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+@media (max-width: 520px) { .rg-count { display: none; } }
+
+/* 16. 角色名言：拿掉孤立的「，改成整句加括號後只剩兩欄 */
+.cp-quote-card { grid-template-columns: 1fr auto; padding-left: 16px; }
+@media (max-width: 720px) { .cp-quote-card { grid-template-columns: 1fr auto; } }
+
+/* 17. 本集戰報三欄：頭像與標籤靠上對齊；最慘時刻改一般字重 */
+.aw-av, .aw-icon { align-self: start; margin-top: 2px; }
+.aw-val-long { font-weight: 400; font-size: var(--fs-3); line-height: 1.6; color: var(--ink-mid); }
+.aw-sub { line-height: 1.6; }
+
+/* 15. 日誌內文網址連結 */
+.inline-link {
+  color: var(--crimson);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  word-break: break-all;
+}
+.inline-link:hover { color: var(--crimson-lt); }
+
+/* 18. 里程碑：類型篩選列（捲動時固定）＋月份分隔 */
+.ms-filter {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  max-width: calc(var(--w-read) + 44px);
+  margin: 0 auto 32px;
+  position: sticky;
+  top: -40px;
+  z-index: var(--z-sticky);
+  padding: 12px 0;
+  background: rgba(247,234,210,0.94);
+  backdrop-filter: blur(6px);
+}
+@media (max-width: 720px) { .ms-filter { top: -32px; gap: 6px; } }
+.ms-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  font-size: var(--fs-2);
+  color: var(--ink-light);
+  border: 1px solid rgba(var(--edge-rgb),0.35);
+  background: rgba(var(--edge-rgb),0.06);
+  cursor: pointer;
+  transition: background var(--ease), border-color var(--ease), color var(--ease);
+}
+.ms-chip:hover { color: var(--crimson); border-color: var(--crimson-lt); }
+.ms-chip.active { color: var(--crimson); border-color: var(--crimson-lt); background: rgba(122,21,21,0.10); font-weight: 700; }
+.ms-chip-n { font-size: var(--fs-1); opacity: 0.75; font-weight: 400; }
+.ms-chip:focus-visible { outline: 2px solid var(--crimson); outline-offset: 2px; }
+.ms-month {
+  position: relative;
+  margin: 8px 0 20px -44px;
+  padding-left: 44px;
+  font-family: 'Cinzel', serif;
+  font-size: var(--fs-4);
+  font-weight: 700;
+  letter-spacing: var(--ls-wide);
+  color: var(--crimson);
+}
+.ms-month::before {
+  content: '';
+  position: absolute;
+  left: 10px; top: 50%;
+  width: 11px; height: 11px;
+  transform: translateY(-50%) rotate(45deg);
+  background: var(--crimson);
+  z-index: 1;
+}
+.ms-ep { font-size: var(--fs-2); color: var(--ink-light); }
+
+/* 19. 字級與淡色字：最小字級拉到 12px 以上、故事章節標籤加深 */
+.footer-rune, .mm-corner, .mm-d, .ib-avatar .av-initial { font-size: 12px; }
+.swim-tick, .swim-dn, .gc-sid-label { font-size: 11px; }
+.story-chapter-eyebrow { color: var(--crimson); opacity: 0.85; }
+.msp-score { width: auto; min-width: 60px; white-space: nowrap; }
+.radar-stat-label, .radar-stat-val { white-space: nowrap; }

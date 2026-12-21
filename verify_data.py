@@ -335,6 +335,14 @@ def check_death_refs():
     return issues
 
 
+def check_milestone_types():
+    """里程碑 type 必須是網站有樣式的類型（update_stats.MILESTONE_TYPES）。"""
+    ok = {"start", "boss", "location", "achievement", "death", "item", "custom"}
+    bad = [f"S{m.get('session_id')}「{m.get('title')}」={m.get('type')}"
+           for m in load("milestones.json", []) if m.get("type", "custom") not in ok]
+    return [f"里程碑類型網站不支援（改 custom）：{bad}"] if bad else []
+
+
 def check_deploy_artifacts():
     """分享 stub 與 sessions 同步；asset 有變更時 ?v= 應已遞增。"""
     issues = []
@@ -409,7 +417,7 @@ def main():
     cs, gt = ground_truth()
     structural = check_structural(cs, gt)
     prose = check_prose(cs, gt, args.warn)
-    sync = check_session_sync() + check_social_dups() + check_pronouns() + check_death_refs()
+    sync = check_session_sync() + check_social_dups() + check_pronouns() + check_death_refs() + check_milestone_types()
     deploy = check_deploy_artifacts()
 
     print("═" * 56)
