@@ -717,5 +717,14 @@
     "roasts": 25,
     "praises": 4,
     "ff": 2
+  },
+  "39": {
+    "deaths": 0,
+    "downed": 0,
+    "fallen_by": {},
+    "duels": [],
+    "roasts": 8,
+    "praises": 4,
+    "ff": 0
   }
 }
