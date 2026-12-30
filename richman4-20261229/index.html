@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>《大富翁 4・東京地圖》番外戰報 — 2026/12/29</title>
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://deromanx.github.io/bg3-journal/richman4-20261229/">
+<meta property="og:title" content="《大富翁 4・東京地圖》BG3 團番外戰報（2026/12/29）">
+<meta property="og:description" content="78 秒資產賽跑精華影片＋81 個遊戲日走勢互動回放：貓菇 $745K 奪冠、沙隆巴斯 2 倍槓桿爆倉、孫小美省 $700 破產轉職乞丐！">
+<meta property="og:image" content="https://deromanx.github.io/bg3-journal/richman4-20261229/assets/og_cover.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root {
+    --bg: #f8f4ea;
+    --card: #ffffff;
+    --ink: #1e293b;
+    --muted: #64748b;
+    --border: #e5dccb;
+    --accent: #b45309;
+    --gold: #d97706;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "PingFang TC", "Noto Sans TC", "Heiti TC", -apple-system, BlinkMacSystemFont, sans-serif;
+    line-height: 1.55;
+  }
+  .topbar {
+    position: sticky; top: 0; z-index: 50;
+    background: rgba(248, 244, 234, 0.94);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 24px;
+    display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  }
+  .topbar-title { font-weight: 800; font-size: 14px; color: var(--accent); }
+  .topbar-actions { display: flex; gap: 10px; align-items: center; }
+  .btn {
+    border: 1px solid var(--border); background: #fff; color: var(--ink);
+    padding: 6px 14px; border-radius: 8px; font-size: 13px; font-weight: 700;
+    cursor: pointer; text-decoration: none; transition: all 0.15s ease;
+  }
+  .btn:hover { background: #fef3c7; border-color: var(--gold); }
+  .btn-primary { background: #b45309; color: #fff; border-color: #b45309; }
+  .btn-primary:hover { background: #92400e; }
+
+  .container { max-width: 1120px; margin: 0 auto; padding: 24px 20px 60px; }
+
+  /* Video Hero */
+  .video-hero {
+    background: #0f172a; border: 2px solid #d97706; border-radius: 18px;
+    overflow: hidden; margin-bottom: 22px;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.22);
+  }
+  .video-hero-bar {
+    padding: 11px 18px; display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    background: linear-gradient(90deg, #1e293b 0%, #0f172a 100%); color: #fef3c7;
+    font-size: 14px; font-weight: 800; border-bottom: 1px solid #334155;
+  }
+  .video-ratio { position: relative; width: 100%; padding-top: 56.25%; background: #000; }
+  .video-ratio iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+
+  /* Hero Banner */
+  .hero {
+    position: relative; overflow: hidden;
+    border-radius: 20px; border: 2px solid #d97706;
+    background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+    color: #fff;
+    padding: 28px 30px; margin-bottom: 24px;
+    box-shadow: 0 12px 30px rgba(30, 41, 59, 0.18);
+    break-inside: avoid;
+  }
+  .hero-bg {
+    position: absolute; inset: 0;
+    background: url('assets/shot_12_final.jpg') center/cover no-repeat;
+    opacity: 0.22; filter: blur(1px);
+  }
+  .hero-content { position: relative; z-index: 2; }
+  .hero-top {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 20px;
+  }
+  .hero-badge {
+    display: inline-block; background: #f59e0b; color: #1e293b;
+    font-size: 12px; font-weight: 800; padding: 3px 12px; border-radius: 999px;
+    margin-bottom: 10px; letter-spacing: 0.5px;
+  }
+  .hero h1 { margin: 0 0 6px; font-size: 29px; letter-spacing: 0.5px; color: #fff; }
+  .hero-sub { color: #e2e8f0; font-size: 14px; }
+  .hero-squad { display: flex; align-items: center; gap: 10px; }
+  .squad-item { position: relative; text-align: center; }
+  .squad-item img {
+    width: 58px; height: 58px; border-radius: 14px; object-fit: cover;
+    border: 3px solid var(--pcolor); box-shadow: 0 4px 12px rgba(0,0,0,0.35);
+    display: block; background: #fff;
+  }
+  .squad-item.champ img { width: 70px; height: 70px; border-color: #fbbf24; box-shadow: 0 0 0 3px rgba(251,191,36,0.45), 0 6px 18px rgba(0,0,0,0.45); }
+  .squad-crown { position: absolute; top: -14px; left: 50%; transform: translateX(-50%); font-size: 18px; }
+  .squad-name { font-size: 11px; font-weight: 700; margin-top: 4px; color: #f8fafc; }
+
+  .kpi-row {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 20px;
+  }
+  .kpi-card {
+    background: rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(6px);
+    border: 1px solid rgba(255,255,255,0.22);
+    border-radius: 12px; padding: 10px 14px;
+  }
+  .kpi-label { font-size: 11.5px; color: #cbd5e1; }
+  .kpi-val { font-size: 19px; font-weight: 800; color: #fef3c7; margin-top: 2px; }
+
+  .section-title {
+    font-size: 20px; font-weight: 800; margin: 32px 0 14px;
+    padding-left: 12px; border-left: 5px solid #d97706;
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 10px;
+  }
+
+  /* Roster Cards */
+  .roster-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(202px, 1fr));
+    gap: 12px; margin-bottom: 18px;
+  }
+  .roster-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-top: 5px solid var(--pcolor);
+    border-radius: 14px; padding: 14px;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.04);
+    break-inside: avoid;
+  }
+  .roster-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+  .roster-avatar {
+    width: 60px; height: 60px; border-radius: 14px; object-fit: cover;
+    border: 3px solid var(--pcolor); flex-shrink: 0; background: #fff;
+  }
+  .roster-rank {
+    display: inline-block; font-size: 11.5px; font-weight: 800;
+    background: #fef3c7; color: #92400e; padding: 1px 8px; border-radius: 999px;
+  }
+  .roster-name { font-size: 17px; font-weight: 800; line-height: 1.2; margin-top: 2px; }
+  .roster-sub { font-size: 11.5px; color: var(--muted); }
+  .bar-wrap { margin: 8px 0; font-size: 12px; }
+  .bar-row { display: flex; justify-content: space-between; margin-bottom: 2px; }
+  .bar-track { height: 7px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-bottom: 6px; }
+  .bar-fill { height: 100%; border-radius: 999px; background: var(--pcolor); }
+  .bar-fill.peak { background: #94a3b8; }
+  .roster-note { font-size: 12px; color: #334155; border-top: 1px dashed var(--border); padding-top: 7px; margin-top: 6px; }
+
+  /* Chart Panel */
+  .chart-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 16px; padding: 18px 20px;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.04);
+    break-inside: avoid;
+  }
+  .chart-controls {
+    display: flex; flex-wrap: wrap; justify-content: space-between;
+    align-items: center; gap: 10px; margin-bottom: 12px;
+  }
+  .tab-group { display: flex; gap: 6px; }
+  .tab-btn {
+    padding: 5px 12px; border-radius: 8px; border: 1px solid var(--border);
+    background: #f8fafc; font-size: 13px; font-weight: 700; cursor: pointer;
+  }
+  .tab-btn.active { background: #1e293b; color: #fff; border-color: #1e293b; }
+  .legend-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .legend-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 3px 10px 3px 4px; border-radius: 999px;
+    border: 2px solid var(--pcolor); background: #fff;
+    font-size: 12.5px; font-weight: 700; cursor: pointer; user-select: none;
+    transition: opacity 0.15s;
+  }
+  .legend-pill img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; display: block; }
+  .legend-pill.off { opacity: 0.32; filter: grayscale(1); }
+  .chart-wrap { position: relative; width: 100%; }
+  svg#assetSvg { width: 100%; height: auto; display: block; overflow: visible; }
+  .tooltip-box {
+    position: absolute; pointer-events: none;
+    background: rgba(15, 23, 42, 0.95); color: #fff;
+    padding: 10px 12px; border-radius: 10px; font-size: 12px;
+    min-width: 215px; display: none; z-index: 20;
+    box-shadow: 0 8px 22px rgba(0,0,0,0.28);
+  }
+  .tip-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 0; }
+  .tip-who { display: flex; align-items: center; gap: 6px; }
+  .tip-who img { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--pcolor); object-fit: cover; }
+  .replay-bar {
+    display: flex; align-items: center; gap: 12px;
+    margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border); font-size: 13px;
+  }
+  .replay-bar input[type=range] { flex: 1; accent-color: #d97706; }
+  .live-standings {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 12px;
+  }
+  .live-chip {
+    display: flex; align-items: center; gap: 8px;
+    background: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid var(--pcolor);
+    padding: 6px 8px; border-radius: 10px; font-size: 12px;
+  }
+  .live-chip img { width: 32px; height: 32px; border-radius: 8px; object-fit: cover; border: 2px solid var(--pcolor); flex-shrink: 0; }
+
+  /* Filter Pills */
+  .filter-bar { display: flex; flex-wrap: wrap; gap: 6px; }
+  .filter-pill {
+    padding: 4px 12px; border-radius: 999px; border: 1px solid var(--border);
+    background: #fff; font-size: 12.5px; cursor: pointer; font-weight: 700;
+  }
+  .filter-pill.active { background: #d97706; color: #fff; border-color: #d97706; }
+
+  /* Magazine Timeline */
+  .timeline-list { display: flex; flex-direction: column; gap: 14px; }
+  .tl-item {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; overflow: hidden;
+    display: grid; grid-template-columns: 230px 1fr;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.04);
+    break-inside: avoid;
+  }
+  .tl-thumb { position: relative; cursor: pointer; background: #000; min-height: 132px; }
+  .tl-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .tl-yt-badge {
+    position: absolute; right: 8px; bottom: 8px;
+    background: rgba(185, 28, 28, 0.92); color: #fff;
+    font-size: 11.5px; font-weight: 800; padding: 3px 8px; border-radius: 6px;
+    text-decoration: none;
+  }
+  .tl-yt-badge:hover { background: #991b1b; }
+  .tl-body { padding: 13px 16px; display: flex; flex-direction: column; justify-content: center; }
+  .tl-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 5px; }
+  .tl-date { font-weight: 800; font-size: 12px; color: #b45309; background: #fef3c7; padding: 1px 8px; border-radius: 999px; }
+  .tl-phase { font-size: 11.5px; color: var(--muted); }
+  .tl-avatars { display: flex; align-items: center; margin-left: auto; }
+  .tl-avatars img {
+    width: 26px; height: 26px; border-radius: 50%; object-fit: cover;
+    border: 2px solid #fff; box-shadow: 0 0 0 1.5px var(--pcolor);
+    margin-left: -6px; background: #fff;
+  }
+  .tl-avatars img:first-child { margin-left: 0; }
+  .tl-title { font-weight: 800; font-size: 16px; margin-bottom: 4px; color: #0f172a; }
+  .tl-desc { font-size: 13.5px; color: #334155; }
+
+  /* Shots Gallery */
+  .shots-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(212px, 1fr)); gap: 12px;
+  }
+  .shot-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; overflow: hidden; cursor: pointer;
+    transition: transform 0.15s ease; break-inside: avoid;
+  }
+  .shot-card:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,0,0,0.09); }
+  .shot-card img { width: 100%; height: 125px; object-fit: cover; display: block; }
+  .shot-body { padding: 8px 10px; }
+  .shot-title { font-weight: 800; font-size: 12.8px; margin-bottom: 2px; }
+  .shot-desc { font-size: 11.5px; color: var(--muted); }
+
+  /* Speech-bubble Quotes */
+  .quotes-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px;
+  }
+  .quote-card {
+    display: flex; align-items: flex-start; gap: 12px;
+    break-inside: avoid; transition: transform 0.2s;
+  }
+  .quote-card.highlight .quote-bubble {
+    box-shadow: 0 0 0 3px #f59e0b; background: #fffbeb;
+  }
+  .quote-avatar {
+    width: 46px; height: 46px; border-radius: 50%; object-fit: cover;
+    border: 3px solid var(--pcolor); flex-shrink: 0; background: #fff;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+  }
+  .quote-bubble {
+    flex: 1; background: var(--card); border: 1px solid var(--border);
+    border-radius: 4px 14px 14px 14px; padding: 10px 14px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+  }
+  .quote-text { font-size: 13.8px; font-weight: 700; color: #0f172a; margin-bottom: 6px; }
+  .quote-meta { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; color: var(--muted); }
+  .yt-link {
+    display: inline-block; background: #fee2e2; color: #b91c1c;
+    font-size: 11.5px; font-weight: 800; padding: 2px 8px; border-radius: 6px;
+    text-decoration: none; white-space: nowrap;
+  }
+  .yt-link:hover { background: #fecaca; }
+
+  /* Visual Awards */
+  .awards-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px;
+  }
+  .award-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-top: 5px solid var(--acolor); border-radius: 14px;
+    overflow: hidden; cursor: pointer; break-inside: avoid;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.04); transition: transform 0.15s;
+  }
+  .award-card:hover { transform: translateY(-2px); }
+  .award-banner { position: relative; height: 92px; background: #1e293b; }
+  .award-banner img.bg-shot { width: 100%; height: 100%; object-fit: cover; opacity: 0.8; display: block; }
+  .award-winner-pic {
+    position: absolute; left: 14px; bottom: -22px; z-index: 5;
+    width: 56px; height: 56px; border-radius: 14px; object-fit: cover;
+    border: 3px solid #fff; box-shadow: 0 4px 10px rgba(0,0,0,0.28);
+    background: #fff;
+  }
+  .award-trophy {
+    position: absolute; right: 10px; top: 8px; z-index: 5;
+    background: rgba(255,255,255,0.92); border-radius: 999px;
+    padding: 2px 9px; font-size: 15px; box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+  }
+  .award-body { padding: 26px 14px 12px; }
+  .award-title { font-weight: 800; font-size: 16px; }
+  .award-winner { font-weight: 700; font-size: 13px; color: var(--acolor); margin-bottom: 6px; }
+  .award-summary { font-size: 13px; color: #334155; }
+  .award-proof {
+    margin-top: 9px; padding-top: 9px; border-top: 1px dashed var(--border);
+    font-size: 12.2px; color: #475569; display: none;
+  }
+  .award-card.open .award-proof { display: block; }
+  .award-hint { font-size: 11px; color: #94a3b8; margin-top: 6px; }
+
+  /* Lightbox */
+  .lightbox {
+    position: fixed; inset: 0; background: rgba(15, 23, 42, 0.88);
+    display: none; align-items: center; justify-content: center; z-index: 100; padding: 20px;
+  }
+  .lightbox.show { display: flex; }
+  .lightbox-inner {
+    background: #fff; border-radius: 14px; max-width: 920px; width: 100%; overflow: hidden;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+  }
+  .lightbox-inner img { width: 100%; max-height: 70vh; object-fit: contain; background: #000; display: block; }
+  .lightbox-foot { padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+
+  @media (max-width: 780px) {
+    .tl-item { grid-template-columns: 1fr; }
+    .kpi-row { grid-template-columns: repeat(2, 1fr); }
+    .live-standings { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  @media print {
+    @page { size: A4; margin: 11mm; }
+    body { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .topbar, .video-hero, .chart-controls, .replay-bar, .filter-bar, .award-hint, #randomQuoteBtn, .lightbox, .no-print { display: none !important; }
+    .container { max-width: 100%; padding: 0; }
+    .hero { padding: 18px 22px; margin-bottom: 14px; }
+    .section-title { break-after: avoid; page-break-after: avoid; margin-top: 20px; }
+    .award-proof { display: block !important; }
+    .tl-item { grid-template-columns: 185px 1fr !important; }
+    .tl-thumb { min-height: 105px; }
+    .shots-grid { grid-template-columns: repeat(3, 1fr); }
+    .awards-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .award-banner { height: 74px; }
+    .award-body { padding: 24px 12px 10px; }
+    .award-winner-pic { width: 48px; height: 48px; bottom: -18px; }
+    .award-summary { font-size: 12px; }
+    .award-proof { font-size: 11.2px; margin-top: 6px; padding-top: 6px; }
+    .quotes-grid { gap: 9px; }
+    .quote-bubble { padding: 8px 12px; }
+    .quote-text { font-size: 12.8px; margin-bottom: 4px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-title">🎲 BG3 原班人馬番外篇｜大富翁 4（2026/12/29）</div>
+  <div class="topbar-actions">
+    <a class="btn" href="https://youtu.be/l1Wwp2DqfNQ" target="_blank">▶ YouTube 完整錄影</a>
+    <button class="btn btn-primary" onclick="window.print()">🖨️ 列印 / 匯出 PDF</button>
+  </div>
+</div>
+
+<div class="container">
+  <div class="video-hero">
+    <div class="video-hero-bar">
+      <span>🎬 78 秒精華｜五人資產賽跑＋大事件原音重現</span>
+      <a class="yt-link" href="https://youtu.be/pHElYh2zfis" target="_blank">▶ 在 YouTube 開啟</a>
+    </div>
+    <div class="video-ratio">
+      <iframe src="https://www.youtube-nocookie.com/embed/pHElYh2zfis?rel=0" title="大富翁4 東京地圖資產賽跑戰報" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+    </div>
+  </div>
+
+  <div class="hero">
+    <div class="hero-bg"></div>
+    <div class="hero-content">
+      <div class="hero-top">
+        <div>
+          <span class="hero-badge">BG3 團年底番外戰報</span>
+          <h1>《大富翁 4・高清重製》東京地圖大亂鬥</h1>
+          <div class="hero-sub">2026-12-29 實況錄製 ｜ 遊戲內歷經 2026/12/29 ～ 2027/04/23（81 個紀錄日）</div>
+        </div>
+        <div class="hero-squad" id="heroSquad"></div>
+      </div>
+      <div class="kpi-row">
+        <div class="kpi-card"><div class="kpi-label">🏆 冠軍總資產（貓菇）</div><div class="kpi-val">$745,049</div></div>
+        <div class="kpi-card"><div class="kpi-label">🎟️ 單期最高樂透（07 號）</div><div class="kpi-val">$286,062</div></div>
+        <div class="kpi-card"><div class="kpi-label">📉 最大資產落差（孫小美）</div><div class="kpi-val">-$510K</div></div>
+        <div class="kpi-card"><div class="kpi-label">⏱️ 總遊玩時長</div><div class="kpi-val">3h 02m 57s</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title"><span>👥 團員選角與最終戰績</span></div>
+  <div class="roster-grid" id="rosterGrid"></div>
+
+  <div class="section-title"><span>📈 資產走勢互動對比圖 <span class="no-print" style="font-size:13px;font-weight:500;color:#64748b;">（拖拉滑桿讓頭像沿折線賽跑！）</span></span></div>
+  <div class="chart-card">
+    <div class="chart-controls">
+      <div class="tab-group" id="metricTabs">
+        <button class="tab-btn active" data-metric="total">總資產</button>
+        <button class="tab-btn" data-metric="cash">現金</button>
+        <button class="tab-btn" data-metric="deposit">存款</button>
+      </div>
+      <div style="font-size:12.5px; color:#64748b;">點擊玩家頭像圖例可開關曲線；滑鼠移到圖上可查看當日即時排名</div>
+    </div>
+    <div class="legend-row" id="legendRow"></div>
+    <div class="chart-wrap">
+      <svg id="assetSvg" viewBox="0 0 980 350"></svg>
+      <div class="tooltip-box" id="chartTooltip"></div>
+    </div>
+    <div class="replay-bar">
+      <button class="btn" id="playBtn">▶ 回放賽局</button>
+      <input type="range" id="replaySlider" min="0" max="80" value="80">
+      <span id="replayDateLabel" style="font-weight:800; min-width:135px; text-align:right;">2027-04-23</span>
+    </div>
+    <div class="live-standings" id="liveStandings"></div>
+  </div>
+
+  <div class="section-title">
+    <span>⏱️ 關鍵轉折時間軸</span>
+    <div class="filter-bar" id="tlFilters"></div>
+  </div>
+  <div class="timeline-list" id="timelineList"></div>
+
+  <div class="section-title"><span>📸 高光截圖牆 <span class="no-print" style="font-size:13px;font-weight:500;color:#64748b;">（點擊放大）</span></span></div>
+  <div class="shots-grid" id="shotsGrid"></div>
+
+  <div class="section-title">
+    <span>💬 嘴砲金句牆</span>
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+      <div class="filter-bar" id="quoteFilters"></div>
+      <button class="btn" id="randomQuoteBtn">🎲 隨機抽一句</button>
+    </div>
+  </div>
+  <div class="quotes-grid" id="quotesGrid"></div>
+
+  <div class="section-title"><span>🏅 趣味頒獎台 <span class="no-print" style="font-size:13px;font-weight:500;color:#64748b;">（點擊卡片看佐證）</span></span></div>
+  <div class="awards-grid" id="awardsGrid"></div>
+</div>
+
+<div class="lightbox" id="lightbox" onclick="if(event.target===this) closeLightbox()">
+  <div class="lightbox-inner">
+    <img id="lbImg" src="" alt="">
+    <div class="lightbox-foot">
+      <div>
+        <div id="lbTitle" style="font-weight:800; font-size:15px;"></div>
+        <div id="lbDesc" style="font-size:13px; color:#475569;"></div>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <a id="lbYt" class="yt-link" href="#" target="_blank">▶ 跳轉影片</a>
+        <button class="btn" onclick="closeLightbox()">關閉</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const DATA = {"timeline": [{"day_idx": 1, "date": "2026-12-29", "label": "12/29", "sec": 180, "players": {"孫小美": {"cash": 100000, "deposit": 100000, "total": 200000}, "沙隆巴斯": {"cash": 100000, "deposit": 100000, "total": 200000}, "丁丁": {"cash": 100000, "deposit": 100000, "total": 200000}, "貓菇": {"cash": 100000, "deposit": 100000, "total": 200000}, "ソウソウ": {"cash": 100000, "deposit": 100000, "total": 200000}}}, {"day_idx": 2, "date": "2026-12-30", "label": "12/30", "sec": 344, "players": {"孫小美": {"cash": 99000, "deposit": 100000, "total": 200000}, "沙隆巴斯": {"cash": 99200, "deposit": 100000, "total": 200000}, "丁丁": {"cash": 97500, "deposit": 100000, "total": 200000}, "貓菇": {"cash": 99000, "deposit": 100000, "total": 200000}, "ソウソウ": {"cash": 99000, "deposit": 100000, "total": 200000}}}, {"day_idx": 3, "date": "2026-12-31", "label": "12/31", "sec": 504, "players": {"孫小美": {"cash": 102000, "deposit": 100000, "total": 193000}, "沙隆巴斯": {"cash": 98200, "deposit": 100000, "total": 199000}, "丁丁": {"cash": 100500, "deposit": 100000, "total": 203000}, "貓菇": {"cash": 99000, "deposit": 100000, "total": 200000}, "ソウソウ": {"cash": 91500, "deposit": 100000, "total": 194000}}}, {"day_idx": 13, "date": "2027-01-10", "label": "1/10", "sec": 1180, "players": {"孫小美": {"cash": 93650, "deposit": 100000, "total": 191100}, "沙隆巴斯": {"cash": 83100, "deposit": 110300, "total": 206800}, "丁丁": {"cash": 106500, "deposit": 110000, "total": 219000}, "貓菇": {"cash": 96000, "deposit": 110200, "total": 209200}, "ソウソウ": {"cash": 84500, "deposit": 116500, "total": 206500}}}, {"day_idx": 14, "date": "2027-01-11", "label": "1/11", "sec": 1268, "players": {"孫小美": {"cash": 93350, "deposit": 100000, "total": 190800}, "沙隆巴斯": {"cash": 82100, "deposit": 110600, "total": 206100}, "丁丁": {"cash": 106300, "deposit": 110000, "total": 218800}, "貓菇": {"cash": 96000, "deposit": 108645, "total": 209200}, "ソウソウ": {"cash": 36500, "deposit": 116500, "total": 253300}}}, {"day_idx": 15, "date": "2027-01-12", "label": "1/12", "sec": 1360, "players": {"孫小美": {"cash": 93050, "deposit": 100000, "total": 190500}, "沙隆巴斯": {"cash": 80600, "deposit": 110600, "total": 206100}, "丁丁": {"cash": 105300, "deposit": 109845, "total": 218815}, "貓菇": {"cash": 96000, "deposit": 55, "total": 209350}, "ソウソウ": {"cash": 35500, "deposit": 116500, "total": 262700}}}, {"day_idx": 16, "date": "2027-01-13", "label": "1/13", "sec": 1464, "players": {"孫小美": {"cash": 92250, "deposit": 99500, "total": 190500}, "沙隆巴斯": {"cash": 79600, "deposit": 100600, "total": 206100}, "丁丁": {"cash": 104300, "deposit": 109845, "total": 217811}, "貓菇": {"cash": 94000, "deposit": 55, "total": 209990}, "ソウソウ": {"cash": 35500, "deposit": 116500, "total": 268700}}}, {"day_idx": 17, "date": "2027-01-14", "label": "1/14", "sec": 1612, "players": {"孫小美": {"cash": 90250, "deposit": 99900, "total": 190835}, "沙隆巴斯": {"cash": 79600, "deposit": 100600, "total": 204800}, "丁丁": {"cash": 102300, "deposit": 110402, "total": 218375}, "貓菇": {"cash": 94000, "deposit": 562, "total": 217112}, "ソウソウ": {"cash": 35100, "deposit": 117057, "total": 264857}}}, {"day_idx": 18, "date": "2027-01-15", "label": "1/15", "sec": 1744, "players": {"孫小美": {"cash": 137750, "deposit": 50457, "total": 191302}, "沙隆巴斯": {"cash": 76372, "deposit": 100900, "total": 200222}, "丁丁": {"cash": 102300, "deposit": 87938, "total": 220606}, "貓菇": {"cash": 93700, "deposit": 3052, "total": 228392}, "ソウソウ": {"cash": 31100, "deposit": 117057, "total": 271857}}}, {"day_idx": 19, "date": "2027-01-16", "label": "1/16", "sec": 1868, "players": {"孫小美": {"cash": 137750, "deposit": 50457, "total": 190272}, "沙隆巴斯": {"cash": 71372, "deposit": 101050, "total": 199422}, "丁丁": {"cash": 102300, "deposit": 87938, "total": 222590}, "貓菇": {"cash": 93550, "deposit": 3052, "total": 231842}, "ソウソウ": {"cash": 27100, "deposit": 117057, "total": 274657}}}, {"day_idx": 20, "date": "2027-01-17", "label": "1/17", "sec": 1992, "players": {"孫小美": {"cash": 135250, "deposit": 50607, "total": 190422}, "沙隆巴斯": {"cash": 71372, "deposit": 101050, "total": 199422}, "丁丁": {"cash": 102300, "deposit": 87938, "total": 222590}, "貓菇": {"cash": 92550, "deposit": 3052, "total": 232042}, "ソウソウ": {"cash": 26950, "deposit": 117057, "total": 274507}}}, {"day_idx": 21, "date": "2027-01-18", "label": "1/18", "sec": 2100, "players": {"孫小美": {"cash": 132750, "deposit": 50607, "total": 190347}, "沙隆巴斯": {"cash": 71372, "deposit": 101050, "total": 199422}, "丁丁": {"cash": 100300, "deposit": 87938, "total": 221775}, "貓菇": {"cash": 92550, "deposit": 3052, "total": 224602}, "ソウソウ": {"cash": 26950, "deposit": 117057, "total": 286307}}}, {"day_idx": 22, "date": "2027-01-19", "label": "1/19", "sec": 2196, "players": {"孫小美": {"cash": 131250, "deposit": 51607, "total": 188792}, "沙隆巴斯": {"cash": 70372, "deposit": 101050, "total": 199822}, "丁丁": {"cash": 100300, "deposit": 87938, "total": 219262}, "貓菇": {"cash": 92550, "deposit": 125452, "total": 224602}, "ソウソウ": {"cash": 26950, "deposit": 117057, "total": 298907}}}, {"day_idx": 23, "date": "2027-01-20", "label": "1/20", "sec": 2376, "players": {"孫小美": {"cash": 129750, "deposit": 51607, "total": 188757}, "沙隆巴斯": {"cash": 69872, "deposit": 94700, "total": 198422}, "丁丁": {"cash": 94300, "deposit": 87938, "total": 219857}, "貓菇": {"cash": 91050, "deposit": 125452, "total": 224602}, "ソウソウ": {"cash": 25450, "deposit": 117057, "total": 300907}}}, {"day_idx": 24, "date": "2027-01-21", "label": "1/21", "sec": 2516, "players": {"孫小美": {"cash": 129750, "deposit": 49706, "total": 189196}, "沙隆巴斯": {"cash": 99872, "deposit": 64700, "total": 202322}, "丁丁": {"cash": 94300, "deposit": 87938, "total": 220069}, "貓菇": {"cash": 90050, "deposit": 125452, "total": 224602}, "ソウソウ": {"cash": 25250, "deposit": 117057, "total": 311107}}}, {"day_idx": 25, "date": "2027-01-22", "label": "1/22", "sec": 2584, "players": {"孫小美": {"cash": 128750, "deposit": 49706, "total": 188591}, "沙隆巴斯": {"cash": 99872, "deposit": 64700, "total": 201722}, "丁丁": {"cash": 92300, "deposit": 87938, "total": 220882}, "貓菇": {"cash": 90050, "deposit": 62110, "total": 224602}, "ソウソウ": {"cash": 23750, "deposit": 117057, "total": 323107}}}, {"day_idx": 26, "date": "2027-01-23", "label": "1/23", "sec": 2696, "players": {"孫小美": {"cash": 127250, "deposit": 49706, "total": 188261}, "沙隆巴斯": {"cash": 99872, "deposit": 64700, "total": 199322}, "丁丁": {"cash": 92300, "deposit": 87938, "total": 220882}, "貓菇": {"cash": 88050, "deposit": 62110, "total": 219706}, "ソウソウ": {"cash": 23750, "deposit": 117057, "total": 335507}}}, {"day_idx": 27, "date": "2027-01-24", "label": "1/24", "sec": 2800, "players": {"孫小美": {"cash": 125750, "deposit": 49706, "total": 188261}, "沙隆巴斯": {"cash": 99872, "deposit": 35450, "total": 199322}, "丁丁": {"cash": 86300, "deposit": 47938, "total": 224777}, "貓菇": {"cash": 87050, "deposit": 62110, "total": 218706}, "ソウソウ": {"cash": 23750, "deposit": 207157, "total": 335507}}}, {"day_idx": 28, "date": "2027-01-25", "label": "1/25", "sec": 2844, "players": {"孫小美": {"cash": 125750, "deposit": 49706, "total": 188266}, "沙隆巴斯": {"cash": 99872, "deposit": 35450, "total": 194372}, "丁丁": {"cash": 86300, "deposit": 47938, "total": 225890}, "貓菇": {"cash": 85050, "deposit": 546, "total": 213092}, "ソウソウ": {"cash": 23550, "deposit": 196557, "total": 335507}}}, {"day_idx": 29, "date": "2027-01-26", "label": "1/26", "sec": 2976, "players": {"孫小美": {"cash": 98750, "deposit": 49706, "total": 183176}, "沙隆巴斯": {"cash": 99872, "deposit": 8950, "total": 191572}, "丁丁": {"cash": 81300, "deposit": 47938, "total": 223878}, "貓菇": {"cash": 82550, "deposit": 546, "total": 201736}, "ソウソウ": {"cash": 23550, "deposit": 196557, "total": 316957}}}, {"day_idx": 30, "date": "2027-01-27", "label": "1/27", "sec": 3024, "players": {"孫小美": {"cash": 98750, "deposit": 49706, "total": 185776}, "沙隆巴斯": {"cash": 99872, "deposit": 8950, "total": 198572}, "丁丁": {"cash": 81300, "deposit": 47938, "total": 219782}, "貓菇": {"cash": 80550, "deposit": 746, "total": 204440}, "ソウソウ": {"cash": 23550, "deposit": 196557, "total": 310567}}}, {"day_idx": 31, "date": "2027-01-28", "label": "1/28", "sec": 3152, "players": {"孫小美": {"cash": 74750, "deposit": 49706, "total": 209191}, "沙隆巴斯": {"cash": 99172, "deposit": 8950, "total": 202772}, "丁丁": {"cash": 81300, "deposit": 48138, "total": 213688}, "貓菇": {"cash": 79050, "deposit": 746, "total": 214460}, "ソウソウ": {"cash": 22750, "deposit": 196557, "total": 304627}}}, {"day_idx": 32, "date": "2027-01-29", "label": "1/29", "sec": 3232, "players": {"孫小美": {"cash": 72250, "deposit": 49706, "total": 201576}, "沙隆巴斯": {"cash": 98972, "deposit": 8950, "total": 197672}, "丁丁": {"cash": 79800, "deposit": 48138, "total": 208085}, "貓菇": {"cash": 79050, "deposit": 746, "total": 225816}, "ソウソウ": {"cash": 18750, "deposit": 196557, "total": 298147}}}, {"day_idx": 33, "date": "2027-01-30", "label": "1/30", "sec": 3372, "players": {"孫小美": {"cash": 71950, "deposit": 40006, "total": 204281}, "沙隆巴斯": {"cash": 101133, "deposit": 8950, "total": 196333}, "丁丁": {"cash": 75900, "deposit": 48138, "total": 205589}, "貓菇": {"cash": 79050, "deposit": 1146, "total": 222208}, "ソウソウ": {"cash": 18350, "deposit": 196557, "total": 291987}}}, {"day_idx": 34, "date": "2027-01-31", "label": "1/31", "sec": 3500, "players": {"孫小美": {"cash": 70450, "deposit": 40006, "total": 204281}, "沙隆巴斯": {"cash": 101133, "deposit": 11450, "total": 198833}, "丁丁": {"cash": 73400, "deposit": 48299, "total": 203089}, "貓菇": {"cash": 79050, "deposit": 1146, "total": 222208}, "ソウソウ": {"cash": 18050, "deposit": 196557, "total": 291987}}}, {"day_idx": 44, "date": "2027-02-10", "label": "2/10", "sec": 4476, "players": {"孫小美": {"cash": 230, "deposit": 46606, "total": 291341}, "沙隆巴斯": {"cash": 96383, "deposit": 4996, "total": 188129}, "丁丁": {"cash": 45300, "deposit": 53428, "total": 185968}, "貓菇": {"cash": 42450, "deposit": 3710, "total": 207124}, "ソウソウ": {"cash": 84250, "deposit": 135612, "total": 313742}}}, {"day_idx": 45, "date": "2027-02-11", "label": "2/11", "sec": 4524, "players": {"孫小美": {"cash": 230, "deposit": 46606, "total": 291341}, "沙隆巴斯": {"cash": 64883, "deposit": 34996, "total": 188129}, "丁丁": {"cash": 44700, "deposit": 53428, "total": 185368}, "貓菇": {"cash": 41650, "deposit": 4260, "total": 207674}, "ソウソウ": {"cash": 83850, "deposit": 135612, "total": 313342}}}, {"day_idx": 46, "date": "2027-02-12", "label": "2/12", "sec": 4596, "players": {"孫小美": {"cash": 230, "deposit": 46606, "total": 291341}, "沙隆巴斯": {"cash": 64883, "deposit": 34996, "total": 188129}, "丁丁": {"cash": 44550, "deposit": 55128, "total": 186918}, "貓菇": {"cash": 40650, "deposit": 4260, "total": 206674}, "ソウソウ": {"cash": 82150, "deposit": 135612, "total": 311642}}}, {"day_idx": 47, "date": "2027-02-13", "label": "2/13", "sec": 4656, "players": {"孫小美": {"cash": 230, "deposit": 46606, "total": 290247}, "沙隆巴斯": {"cash": 64883, "deposit": 35796, "total": 187810}, "丁丁": {"cash": 44550, "deposit": 55128, "total": 186968}, "貓菇": {"cash": 40650, "deposit": 4260, "total": 216530}, "ソウソウ": {"cash": 80150, "deposit": 135612, "total": 311778}}}, {"day_idx": 48, "date": "2027-02-14", "label": "2/14", "sec": 4776, "players": {"孫小美": {"cash": 0, "deposit": 46392, "total": 289803}, "沙隆巴斯": {"cash": 64883, "deposit": 36152, "total": 188166}, "丁丁": {"cash": 44550, "deposit": 55484, "total": 187324}, "貓菇": {"cash": 10000, "deposit": 35466, "total": 217086}, "ソウソウ": {"cash": 78726, "deposit": 135612, "total": 309354}}}, {"day_idx": 49, "date": "2027-02-15", "label": "2/15", "sec": 4848, "players": {"孫小美": {"cash": 0, "deposit": 53467, "total": 312248}, "沙隆巴斯": {"cash": 64733, "deposit": 47891, "total": 206205}, "丁丁": {"cash": 44550, "deposit": 55791, "total": 188181}, "貓菇": {"cash": 10000, "deposit": 35466, "total": 217086}, "ソウソウ": {"cash": 76726, "deposit": 139287, "total": 318319}}}, {"day_idx": 50, "date": "2027-02-16", "label": "2/16", "sec": 4928, "players": {"孫小美": {"cash": 0, "deposit": 53467, "total": 300165}, "沙隆巴斯": {"cash": 64583, "deposit": 47891, "total": 213205}, "丁丁": {"cash": 44550, "deposit": 36391, "total": 190381}, "貓菇": {"cash": 9600, "deposit": 35466, "total": 242438}, "ソウソウ": {"cash": 76726, "deposit": 139287, "total": 315289}}}, {"day_idx": 51, "date": "2027-02-17", "label": "2/17", "sec": 5092, "players": {"孫小美": {"cash": 22275, "deposit": 53467, "total": 328766}, "沙隆巴斯": {"cash": 64583, "deposit": 47891, "total": 220905}, "丁丁": {"cash": 22275, "deposit": 36391, "total": 166606}, "貓菇": {"cash": 9600, "deposit": 37366, "total": 258134}, "ソウソウ": {"cash": 75526, "deposit": 144287, "total": 321319}}}, {"day_idx": 52, "date": "2027-02-18", "label": "2/18", "sec": 5224, "players": {"孫小美": {"cash": 17275, "deposit": 58467, "total": 329841}, "沙隆巴斯": {"cash": 63883, "deposit": 49091, "total": 231003}, "丁丁": {"cash": 21075, "deposit": 341, "total": 166306}, "貓菇": {"cash": 4600, "deposit": 38566, "total": 268626}, "ソウソウ": {"cash": 74326, "deposit": 144287, "total": 320369}}}, {"day_idx": 53, "date": "2027-02-19", "label": "2/19", "sec": 5320, "players": {"孫小美": {"cash": 16875, "deposit": 59467, "total": 339767}, "沙隆巴斯": {"cash": 56233, "deposit": 26491, "total": 238453}, "丁丁": {"cash": 20075, "deposit": 341, "total": 162686}, "貓菇": {"cash": 3600, "deposit": 38566, "total": 279445}, "ソウソウ": {"cash": 71926, "deposit": 144287, "total": 320879}}}, {"day_idx": 54, "date": "2027-02-20", "label": "2/20", "sec": 5384, "players": {"孫小美": {"cash": 16875, "deposit": 59467, "total": 334615}, "沙隆巴斯": {"cash": 48433, "deposit": 26491, "total": 225453}, "丁丁": {"cash": 18575, "deposit": 341, "total": 161506}, "貓菇": {"cash": 2800, "deposit": 38566, "total": 300049}, "ソウソウ": {"cash": 71726, "deposit": 116527, "total": 317479}}}, {"day_idx": 55, "date": "2027-02-21", "label": "2/21", "sec": 5480, "players": {"孫小美": {"cash": 16875, "deposit": 59467, "total": 334615}, "沙隆巴斯": {"cash": 46733, "deposit": 26991, "total": 225453}, "丁丁": {"cash": 18575, "deposit": 341, "total": 161506}, "貓菇": {"cash": 2300, "deposit": 38566, "total": 299549}, "ソウソウ": {"cash": 71726, "deposit": 116527, "total": 317479}}}, {"day_idx": 56, "date": "2027-02-22", "label": "2/22", "sec": 5596, "players": {"孫小美": {"cash": 16725, "deposit": 59467, "total": 331578}, "沙隆巴斯": {"cash": 46333, "deposit": 26991, "total": 227453}, "丁丁": {"cash": 17575, "deposit": 341, "total": 157576}, "貓菇": {"cash": 2150, "deposit": 38566, "total": 321857}, "ソウソウ": {"cash": 59726, "deposit": 116527, "total": 341649}}}, {"day_idx": 57, "date": "2027-02-23", "label": "2/23", "sec": 5676, "players": {"孫小美": {"cash": 16725, "deposit": 15267, "total": 384422}, "沙隆巴斯": {"cash": 46333, "deposit": 27991, "total": 232953}, "丁丁": {"cash": 17575, "deposit": 341, "total": 153216}, "貓菇": {"cash": 1150, "deposit": 291270, "total": 347270}, "ソウソウ": {"cash": 59526, "deposit": 116527, "total": 347089}}}, {"day_idx": 58, "date": "2027-02-24", "label": "2/24", "sec": 5812, "players": {"孫小美": {"cash": 16725, "deposit": 15267, "total": 384422}, "沙隆巴斯": {"cash": 46333, "deposit": 27991, "total": 246153}, "丁丁": {"cash": 17575, "deposit": 341, "total": 153216}, "貓菇": {"cash": 1150, "deposit": 291270, "total": 349770}, "ソウソウ": {"cash": 59526, "deposit": 130602, "total": 354448}}}, {"day_idx": 59, "date": "2027-02-25", "label": "2/25", "sec": 5900, "players": {"孫小美": {"cash": 15725, "deposit": 15867, "total": 434011}, "沙隆巴斯": {"cash": 46333, "deposit": 27991, "total": 247053}, "丁丁": {"cash": 17575, "deposit": 341, "total": 153216}, "貓菇": {"cash": 0, "deposit": 284192, "total": 340542}, "ソウソウ": {"cash": 59526, "deposit": 130602, "total": 354448}}}, {"day_idx": 60, "date": "2027-02-26", "label": "2/26", "sec": 5928, "players": {"孫小美": {"cash": 15725, "deposit": 15867, "total": 471080}, "沙隆巴斯": {"cash": 46333, "deposit": 27991, "total": 248853}, "丁丁": {"cash": 16975, "deposit": 341, "total": 163186}, "貓菇": {"cash": 0, "deposit": 284192, "total": 342642}, "ソウソウ": {"cash": 59526, "deposit": 130602, "total": 382868}}}, {"day_idx": 61, "date": "2027-02-27", "label": "2/27", "sec": 5952, "players": {"孫小美": {"cash": 15725, "deposit": 15867, "total": 510227}, "沙隆巴斯": {"cash": 46333, "deposit": 27991, "total": 248253}, "丁丁": {"cash": 16975, "deposit": 341, "total": 157126}, "貓菇": {"cash": 0, "deposit": 284192, "total": 344642}, "ソウソウ": {"cash": 59526, "deposit": 130602, "total": 399268}}}, {"day_idx": 62, "date": "2027-02-28", "label": "2/28", "sec": 5988, "players": {"孫小美": {"cash": 15725, "deposit": 15867, "total": 510227}, "沙隆巴斯": {"cash": 46333, "deposit": 27991, "total": 248253}, "丁丁": {"cash": 16975, "deposit": 341, "total": 157126}, "貓菇": {"cash": 0, "deposit": 261538, "total": 344642}, "ソウソウ": {"cash": 59526, "deposit": 130602, "total": 399268}}}, {"day_idx": 72, "date": "2027-03-10", "label": "3/10", "sec": 7016, "players": {"孫小美": {"cash": 0, "deposit": 629, "total": 431296}, "沙隆巴斯": {"cash": 46333, "deposit": 27991, "total": 248253}, "丁丁": {"cash": 0, "deposit": 2313, "total": 126023}, "貓菇": {"cash": 6500, "deposit": 239661, "total": 381284}, "ソウソウ": {"cash": 54976, "deposit": 322397, "total": 434753}}}, {"day_idx": 73, "date": "2027-03-11", "label": "3/11", "sec": 7096, "players": {"孫小美": {"cash": 0, "deposit": 629, "total": 392747}, "沙隆巴斯": {"cash": 16583, "deposit": 63681, "total": 350193}, "丁丁": {"cash": 0, "deposit": 100672, "total": 100672}, "貓菇": {"cash": 4500, "deposit": 218593, "total": 375357}, "ソウソウ": {"cash": 54976, "deposit": 322397, "total": 433933}}}, {"day_idx": 74, "date": "2027-03-12", "label": "3/12", "sec": 7224, "players": {"孫小美": {"cash": 0, "deposit": 629, "total": 354652}, "沙隆巴斯": {"cash": 15783, "deposit": 63681, "total": 364293}, "丁丁": {"cash": 0, "deposit": 100672, "total": 100672}, "貓菇": {"cash": 4000, "deposit": 211047, "total": 363465}, "ソウソウ": {"cash": 54776, "deposit": 317508, "total": 433144}}}, {"day_idx": 75, "date": "2027-03-13", "label": "3/13", "sec": 7356, "players": {"孫小美": {"cash": 0, "deposit": 629, "total": 332468}, "沙隆巴斯": {"cash": 15783, "deposit": 83570, "total": 354093}, "丁丁": {"cash": 0, "deposit": 100672, "total": 100672}, "貓菇": {"cash": 4000, "deposit": 252816, "total": 355234}, "ソウソウ": {"cash": 50776, "deposit": 317508, "total": 429774}}}, {"day_idx": 76, "date": "2027-03-14", "label": "3/14", "sec": 7464, "players": {"孫小美": {"cash": 0, "deposit": 629, "total": 332468}, "沙隆巴斯": {"cash": 15783, "deposit": 116570, "total": 354093}, "丁丁": {"cash": 0, "deposit": 100672, "total": 100672}, "貓菇": {"cash": 2000, "deposit": 252816, "total": 355234}, "ソウソウ": {"cash": 46776, "deposit": 317508, "total": 425774}}}, {"day_idx": 77, "date": "2027-03-15", "label": "3/15", "sec": 7516, "players": {"孫小美": {"cash": 0, "deposit": 21167, "total": 334200}, "沙隆巴斯": {"cash": 15783, "deposit": 116570, "total": 341293}, "丁丁": {"cash": 0, "deposit": 100672, "total": 100672}, "貓菇": {"cash": 2000, "deposit": 262944, "total": 362945}, "ソウソウ": {"cash": 45976, "deposit": 310842, "total": 415303}}}, {"day_idx": 78, "date": "2027-03-16", "label": "3/16", "sec": 7580, "players": {"孫小美": {"cash": 0, "deposit": 21167, "total": 306450}, "沙隆巴斯": {"cash": 15783, "deposit": 116570, "total": 333093}, "丁丁": {"cash": 0, "deposit": 100672, "total": 100672}, "貓菇": {"cash": 2000, "deposit": 262944, "total": 356665}, "ソウソウ": {"cash": 45976, "deposit": 310842, "total": 412953}}}, {"day_idx": 79, "date": "2027-03-17", "label": "3/17", "sec": 7684, "players": {"孫小美": {"cash": 14500, "deposit": 6167, "total": 282315}, "沙隆巴斯": {"cash": 15783, "deposit": 116570, "total": 317493}, "丁丁": {"cash": 0, "deposit": 100672, "total": 100672}, "貓菇": {"cash": 0, "deposit": 262944, "total": 351037}, "ソウソウ": {"cash": 45976, "deposit": 310842, "total": 413253}}}, {"day_idx": 80, "date": "2027-03-18", "label": "3/18", "sec": 7808, "players": {"孫小美": {"cash": 14200, "deposit": 6167, "total": 283887}, "沙隆巴斯": {"cash": 15783, "deposit": 116570, "total": 326293}, "丁丁": {"cash": 0, "deposit": 100672, "total": 100672}, "貓菇": {"cash": 0, "deposit": 262944, "total": 352140}, "ソウソウ": {"cash": 39976, "deposit": 344015, "total": 407251}}}, {"day_idx": 81, "date": "2027-03-19", "label": "3/19", "sec": 7892, "players": {"孫小美": {"cash": 13900, "deposit": 6167, "total": 276196}, "沙隆巴斯": {"cash": 14783, "deposit": 116570, "total": 337493}, "丁丁": {"cash": 0, "deposit": 100672, "total": 100672}, "貓菇": {"cash": 0, "deposit": 263344, "total": 349517}, "ソウソウ": {"cash": 39976, "deposit": 327465, "total": 407241}}}, {"day_idx": 82, "date": "2027-03-20", "label": "3/20", "sec": 7948, "players": {"孫小美": {"cash": 13900, "deposit": 6167, "total": 260787}, "沙隆巴斯": {"cash": 14383, "deposit": 38570, "total": 348093}, "丁丁": {"cash": 0, "deposit": 100672, "total": 100672}, "貓菇": {"cash": 0, "deposit": 263944, "total": 345874}, "ソウソウ": {"cash": 35976, "deposit": 319665, "total": 406256}}}, {"day_idx": 83, "date": "2027-03-21", "label": "3/21", "sec": 8060, "players": {"孫小美": {"cash": 13900, "deposit": 6167, "total": 260787}, "沙隆巴斯": {"cash": 13783, "deposit": 40120, "total": 349043}, "丁丁": {"cash": 0, "deposit": 100672, "total": 100672}, "貓菇": {"cash": 0, "deposit": 264144, "total": 346074}, "ソウソウ": {"cash": 34826, "deposit": 319665, "total": 405106}}}, {"day_idx": 84, "date": "2027-03-22", "label": "3/22", "sec": 8176, "players": {"孫小美": {"cash": 13900, "deposit": 6667, "total": 246902}, "沙隆巴斯": {"cash": 13183, "deposit": 46020, "total": 365543}, "丁丁": {"cash": 0, "deposit": 100672, "total": 100672}, "貓菇": {"cash": 99500, "deposit": 164844, "total": 341772}, "ソウソウ": {"cash": 34426, "deposit": 308716, "total": 405672}}}, {"day_idx": 85, "date": "2027-03-23", "label": "3/23", "sec": 8364, "players": {"孫小美": {"cash": 1900, "deposit": 6667, "total": 221241}, "沙隆巴斯": {"cash": 12483, "deposit": 47020, "total": 380743}, "丁丁": {"cash": 0, "deposit": 100672, "total": 100672}, "貓菇": {"cash": 98500, "deposit": 170844, "total": 342780}, "ソウソウ": {"cash": 34426, "deposit": 308716, "total": 403972}}}, {"day_idx": 86, "date": "2027-03-24", "label": "3/24", "sec": 8512, "players": {"孫小美": {"cash": 900, "deposit": 6667, "total": 210133}, "沙隆巴斯": {"cash": 12483, "deposit": 47320, "total": 385443}, "丁丁": {"cash": 0, "deposit": 100672, "total": 100672}, "貓菇": {"cash": 98200, "deposit": 170844, "total": 341343}, "ソウソウ": {"cash": 34426, "deposit": 301217, "total": 401363}}}, {"day_idx": 87, "date": "2027-03-25", "label": "3/25", "sec": 8728, "players": {"孫小美": {"cash": 0, "deposit": 0, "total": 0}, "沙隆巴斯": {"cash": 0, "deposit": 83389, "total": 353919}, "丁丁": {"cash": 0, "deposit": 100672, "total": 100672}, "貓菇": {"cash": 88418, "deposit": 170844, "total": 337548}, "ソウソウ": {"cash": 32497, "deposit": 229738, "total": 380780}}}, {"day_idx": 88, "date": "2027-03-26", "label": "3/26", "sec": 8800, "players": {"孫小美": {"cash": 0, "deposit": 0, "total": 0}, "沙隆巴斯": {"cash": 0, "deposit": 83389, "total": 339800}, "丁丁": {"cash": 0, "deposit": 94672, "total": 94672}, "貓菇": {"cash": 84818, "deposit": 171344, "total": 338296}, "ソウソウ": {"cash": 31997, "deposit": 229738, "total": 386995}}}, {"day_idx": 89, "date": "2027-03-27", "label": "3/27", "sec": 8856, "players": {"孫小美": {"cash": 2100, "deposit": 0, "total": 2100}, "沙隆巴斯": {"cash": 0, "deposit": 83389, "total": 339605}, "丁丁": {"cash": 0, "deposit": 94672, "total": 94672}, "貓菇": {"cash": 79132, "deposit": 171344, "total": 337437}, "ソウソウ": {"cash": 29511, "deposit": 229738, "total": 389549}}}, {"day_idx": 90, "date": "2027-03-28", "label": "3/28", "sec": 8924, "players": {"孫小美": {"cash": 2100, "deposit": 0, "total": 2100}, "沙隆巴斯": {"cash": 0, "deposit": 48453, "total": 314116}, "丁丁": {"cash": 2744, "deposit": 94672, "total": 97416}, "貓菇": {"cash": 77532, "deposit": 171344, "total": 334493}, "ソウソウ": {"cash": 29511, "deposit": 229738, "total": 377314}}}, {"day_idx": 91, "date": "2027-03-29", "label": "3/29", "sec": 8960, "players": {"孫小美": {"cash": 1514, "deposit": 0, "total": 1514}, "沙隆巴斯": {"cash": 0, "deposit": 48453, "total": 304455}, "丁丁": {"cash": 1744, "deposit": 94672, "total": 97416}, "貓菇": {"cash": 77532, "deposit": 171444, "total": 333452}, "ソウソウ": {"cash": 29511, "deposit": 229738, "total": 372044}}}, {"day_idx": 92, "date": "2027-03-30", "label": "3/30", "sec": 9008, "players": {"孫小美": {"cash": 1514, "deposit": 0, "total": 1514}, "沙隆巴斯": {"cash": 0, "deposit": 48453, "total": 314453}, "丁丁": {"cash": 1744, "deposit": 94672, "total": 97416}, "貓菇": {"cash": 77532, "deposit": 171444, "total": 333452}, "ソウソウ": {"cash": 29511, "deposit": 229738, "total": 372044}}}, {"day_idx": 93, "date": "2027-03-31", "label": "3/31", "sec": 9124, "players": {"孫小美": {"cash": 1514, "deposit": 0, "total": 1514}, "沙隆巴斯": {"cash": 0, "deposit": 60803, "total": 344006}, "丁丁": {"cash": 0, "deposit": 96316, "total": 97316}, "貓菇": {"cash": 87500, "deposit": 146826, "total": 319379}, "ソウソウ": {"cash": 28211, "deposit": 230738, "total": 377734}}}, {"day_idx": 97, "date": "2027-04-04", "label": "4/4", "sec": 9520, "players": {"孫小美": {"cash": 1514, "deposit": 0, "total": 1514}, "沙隆巴斯": {"cash": 48450, "deposit": 2707, "total": 369079}, "丁丁": {"cash": 39700, "deposit": 33878, "total": 84578}, "貓菇": {"cash": 86980, "deposit": 249765, "total": 423209}, "ソウソウ": {"cash": 25811, "deposit": 203349, "total": 340990}}}, {"day_idx": 103, "date": "2027-04-10", "label": "4/10", "sec": 10044, "players": {"孫小美": {"cash": 1514, "deposit": 0, "total": 1514}, "沙隆巴斯": {"cash": 59810, "deposit": 3207, "total": 437048}, "丁丁": {"cash": 21900, "deposit": 33878, "total": 75318}, "貓菇": {"cash": 85140, "deposit": 254865, "total": 436532}, "ソウソウ": {"cash": 72561, "deposit": 105149, "total": 374330}}}, {"day_idx": 104, "date": "2027-04-11", "label": "4/11", "sec": 10112, "players": {"孫小美": {"cash": 1514, "deposit": 0, "total": 1514}, "沙隆巴斯": {"cash": 59810, "deposit": 3207, "total": 437048}, "丁丁": {"cash": 18900, "deposit": 33878, "total": 72318}, "貓菇": {"cash": 84740, "deposit": 256265, "total": 437532}, "ソウソウ": {"cash": 71161, "deposit": 105149, "total": 372930}}}, {"day_idx": 105, "date": "2027-04-12", "label": "4/12", "sec": 10172, "players": {"孫小美": {"cash": 1514, "deposit": 0, "total": 1514}, "沙隆巴斯": {"cash": 59810, "deposit": 3207, "total": 461509}, "丁丁": {"cash": 18900, "deposit": 33878, "total": 71418}, "貓菇": {"cash": 78740, "deposit": 257465, "total": 442588}, "ソウソウ": {"cash": 71161, "deposit": 105149, "total": 373290}}}, {"day_idx": 106, "date": "2027-04-13", "label": "4/13", "sec": 10288, "players": {"孫小美": {"cash": 1514, "deposit": 0, "total": 1514}, "沙隆巴斯": {"cash": 59810, "deposit": 3207, "total": 461509}, "丁丁": {"cash": 18900, "deposit": 33878, "total": 71418}, "貓菇": {"cash": 76340, "deposit": 263465, "total": 439131}, "ソウソウ": {"cash": 71161, "deposit": 105149, "total": 373290}}}, {"day_idx": 107, "date": "2027-04-14", "label": "4/14", "sec": 10332, "players": {"孫小美": {"cash": 1514, "deposit": 0, "total": 1514}, "沙隆巴斯": {"cash": 50670, "deposit": 3266, "total": 503489}, "丁丁": {"cash": 32800, "deposit": 17037, "total": 66957}, "貓菇": {"cash": 75840, "deposit": 263524, "total": 441616}, "ソウソウ": {"cash": 70621, "deposit": 106208, "total": 362019}}}, {"day_idx": 108, "date": "2027-04-15", "label": "4/15", "sec": 10480, "players": {"孫小美": {"cash": 7588, "deposit": 0, "total": 7588}, "沙隆巴斯": {"cash": 50570, "deposit": 19186, "total": 518709}, "丁丁": {"cash": 32800, "deposit": 17421, "total": 67361}, "貓菇": {"cash": 359902, "deposit": 266455, "total": 730554}, "ソウソウ": {"cash": 70621, "deposit": 108570, "total": 367476}}}, {"day_idx": 109, "date": "2027-04-16", "label": "4/16", "sec": 10556, "players": {"孫小美": {"cash": 7588, "deposit": 0, "total": 7588}, "沙隆巴斯": {"cash": 50440, "deposit": 19186, "total": 515557}, "丁丁": {"cash": 31800, "deposit": 17421, "total": 65701}, "貓菇": {"cash": 359902, "deposit": 266455, "total": 729575}, "ソウソウ": {"cash": 70221, "deposit": 111370, "total": 366226}}}, {"day_idx": 110, "date": "2027-04-17", "label": "4/17", "sec": 10604, "players": {"孫小美": {"cash": 7588, "deposit": 0, "total": 7588}, "沙隆巴斯": {"cash": 50440, "deposit": 19186, "total": 512673}, "丁丁": {"cash": 29000, "deposit": 17421, "total": 63481}, "貓菇": {"cash": 359802, "deposit": 266455, "total": 728696}, "ソウソウ": {"cash": 70221, "deposit": 111370, "total": 369251}}}, {"day_idx": 111, "date": "2027-04-18", "label": "4/18", "sec": 10648, "players": {"孫小美": {"cash": 7588, "deposit": 0, "total": 7588}, "沙隆巴斯": {"cash": 50440, "deposit": 19186, "total": 513073}, "丁丁": {"cash": 28900, "deposit": 17421, "total": 63381}, "貓菇": {"cash": 359802, "deposit": 266455, "total": 728696}, "ソウソウ": {"cash": 70221, "deposit": 115620, "total": 373801}}}, {"day_idx": 112, "date": "2027-04-19", "label": "4/19", "sec": 10696, "players": {"孫小美": {"cash": 7588, "deposit": 0, "total": 7588}, "沙隆巴斯": {"cash": 47240, "deposit": 19186, "total": 513448}, "丁丁": {"cash": 25850, "deposit": 17421, "total": 60971}, "貓菇": {"cash": 359802, "deposit": 266455, "total": 728895}, "ソウソウ": {"cash": 70221, "deposit": 115620, "total": 378301}}}, {"day_idx": 113, "date": "2027-04-20", "label": "4/20", "sec": 10748, "players": {"孫小美": {"cash": 10018, "deposit": 0, "total": 10018}, "沙隆巴斯": {"cash": 47240, "deposit": 19186, "total": 520343}, "丁丁": {"cash": 25850, "deposit": 17421, "total": 61691}, "貓菇": {"cash": 358302, "deposit": 267955, "total": 728614}, "ソウソウ": {"cash": 69721, "deposit": 115620, "total": 378116}}}, {"day_idx": 114, "date": "2027-04-21", "label": "4/21", "sec": 10824, "players": {"孫小美": {"cash": 10018, "deposit": 0, "total": 10018}, "沙隆巴斯": {"cash": 47240, "deposit": 19186, "total": 534812}, "丁丁": {"cash": 24850, "deposit": 17421, "total": 59911}, "貓菇": {"cash": 358302, "deposit": 267955, "total": 727164}, "ソウソウ": {"cash": 69221, "deposit": 115620, "total": 380641}}}, {"day_idx": 115, "date": "2027-04-22", "label": "4/22", "sec": 10872, "players": {"孫小美": {"cash": 10018, "deposit": 0, "total": 10018}, "沙隆巴斯": {"cash": 47240, "deposit": 19186, "total": 511618}, "丁丁": {"cash": 23350, "deposit": 17421, "total": 59511}, "貓菇": {"cash": 361302, "deposit": 267955, "total": 739670}, "ソウソウ": {"cash": 69121, "deposit": 115620, "total": 385601}}}, {"day_idx": 116, "date": "2027-04-23", "label": "4/23", "sec": 10916, "players": {"孫小美": {"cash": 12118, "deposit": 50, "total": 12118}, "沙隆巴斯": {"cash": 47240, "deposit": 19186, "total": 481151}, "丁丁": {"cash": 21350, "deposit": 17421, "total": 56871}, "貓菇": {"cash": 361202, "deposit": 268355, "total": 745049}, "ソウソウ": {"cash": 69121, "deposit": 115620, "total": 385601}}}], "players": [{"key": "貓菇", "real": "昱如", "char": "糖糖", "avatar": "assets/cat.png", "color": "#e63946", "rank": 1, "medal": "🥇", "peakVal": 745049, "finalVal": 745049, "peak": "$745,049", "final": "$745,049", "note": "AI 託管操盤＋樂透獨得 $286,062 封王"}, {"key": "沙隆巴斯", "real": "游尚傑", "char": "沙隆巴斯", "avatar": "assets/salong.png", "color": "#2a9d8f", "rank": 2, "medal": "🥈", "peakVal": 534812, "finalVal": 481151, "peak": "$534,812", "final": "$481,151", "note": "2 倍做多爆倉開局，後期靠東京海上與地產逆襲第二"}, {"key": "ソウソウ", "real": "曹祐誠", "char": "忍者", "avatar": "assets/sousou.png", "color": "#3a86ff", "rank": 3, "medal": "🥉", "peakVal": 434753, "finalVal": 385601, "peak": "$434,753", "final": "$385,601", "note": "開局毒氣獨行俠、中期資產王，後期淪為過路費提款機"}, {"key": "丁丁", "real": "丁丁", "char": "金貝貝", "avatar": "assets/ding.png", "color": "#f4a261", "rank": 4, "medal": "#4", "peakVal": 225890, "finalVal": 56871, "peak": "$225,890", "final": "$56,871", "note": "兩度遭銀行強制清算，自嘲只差不能原地乞討"}, {"key": "孫小美", "real": "林昱宇", "char": "孫小美", "avatar": "assets/sun.png", "color": "#8338ec", "rank": 5, "medal": "#5", "peakVal": 510227, "finalVal": 12118, "peak": "$510,227", "final": "$12,118", "note": "曾衝上 $510K 霸主，因拒付 $700 破產轉職丐幫幫主"}], "events": [{"phase": "一、開局佈局與災難", "gdate": "2026/12/29", "sec": 206, "shot": "assets/shot_01_start.jpg", "title": "東京地圖開戰！順便團購《神諭：原罪 2》", "players": ["貓菇", "沙隆巴斯", "ソウソウ", "丁丁", "孫小美"], "type": "開局", "desc": "開局前五人先在 Steam 研究《神諭：原罪 2》259 元與 241 元組合包價差，隨即進入《大富翁 4・高清重製》東京地圖，初始資金皆為 $200,000。"}, {"phase": "一、開局佈局與災難", "gdate": "2026/12/30", "sec": 455, "shot": "assets/shot_02_jail_empty.jpg", "title": "毒氣＋坐牢＋住院！全東京只剩曹祐誠一人", "players": ["ソウソウ", "丁丁", "沙隆巴斯"], "type": "開局", "desc": "開局不到 8 分鐘連續觸發毒氣與監獄／醫院連鎖，四位團員同時消失在街頭，只剩「ソウソウ」曹祐誠一人包場買地。"}, {"phase": "二、股市狂潮與爆倉", "gdate": "2027/01/12", "sec": 1399, "shot": "assets/shot_03_leverage.jpg", "title": "沙隆巴斯開 2 倍槓桿：現在不翻身等何時", "players": ["沙隆巴斯"], "type": "股市", "desc": "游尚傑在股市發現居然能開融資槓桿，熱血喊出「現在不拼個翻身還等什麼時候」，2 倍做多東京海上，開啟全員盯盤模式。"}, {"phase": "二、股市狂潮與爆倉", "gdate": "2027/02/15", "sec": 3625, "shot": "assets/shot_margin_unlucky.jpg", "title": "「爆倉戰神」誕生！榮登本月最倒楣苦主", "players": ["沙隆巴斯"], "type": "股市", "desc": "東京海上股價重挫，游尚傑兩倍槓桿慘遭強制平倉，並同時抱走「本月最倒楣」大獎，全場封為「爆倉戰神」。"}, {"phase": "二、股市狂潮與爆倉", "gdate": "2027/02/23", "sec": 5731, "shot": "assets/shot_05_ai_takeover.jpg", "title": "貓菇開啟「託管」，AI 化身韭菜收割機", "players": ["貓菇"], "type": "股市", "desc": "昱如暫時開啟託管模式，結果電腦 AI 接手後瘋狂極短線炒股，讓團員哀嚎「四個真人打不過一支電腦」，資產直線上衝。"}, {"phase": "二、股市狂潮與爆倉", "gdate": "2027/02/27", "sec": 5952, "shot": "assets/shot_sun_bday_zero_cash.jpg", "title": "孫小美（林昱宇）重倉 SEGA 衝上 $510K 高峰", "players": ["孫小美"], "type": "股市", "desc": "林昱宇憑藉 SEGA 飆漲，總資產一舉突破 $510,227 躍居全場第一，但手頭幾乎沒有現金，被吐槽「窮到只剩股票」。"}, {"phase": "三、中期互坑與翻盤", "gdate": "2027/03/10", "sec": 7016, "shot": "assets/shot_sousou_peak.jpg", "title": "ソウソウ（曹祐誠）觸及 $434K 高峰後一路被吸乾", "players": ["ソウソウ", "丁丁"], "type": "互坑", "desc": "曹祐誠資產站上全場最高 $434,753，卻因現金流見底加上連踩大額過路費與黑卡，被迫不斷賣股與進出牢房。"}, {"phase": "三、中期互坑與翻盤", "gdate": "2027/03/14", "sec": 7492, "shot": "assets/shot_06_ai_rally.jpg", "title": "貓菇託管極短線再起飛，拿下紅包與現金流", "players": ["貓菇"], "type": "股市", "desc": "AI 託管再次神來一筆收割短線價差，讓貓菇現金瞬間進帳 26 萬，穩坐地產與現金雙料強權。"}, {"phase": "四、破產逆襲與終局", "gdate": "2027/03/24", "sec": 8642, "shot": "assets/shot_07_bankrupt_700.jpg", "title": "為省 $700 直接破產！孫小美轉職「丐幫幫主」", "players": ["孫小美"], "type": "破產決戰", "desc": "曾坐擁 51 萬的林昱宇拒絕支付區區 $700 宣告破產！不料破產後轉職為免疫過路費、到處向人乞討 $1,000～$2,000 的「乞丐」。"}, {"phase": "四、破產逆襲與終局", "gdate": "2027/04/06", "sec": 9705, "shot": "assets/shot_09_shop_spree.jpg", "title": "貓菇 600 點狂掃道具！飛彈、汽車、地雷全包", "players": ["貓菇"], "type": "互坑", "desc": "貓菇點數暴漲至 600 多點，在商店把汽車、飛彈、地雷、定時炸彈一掃而空，全場進入人人自危的軍備競賽。"}, {"phase": "四、破產逆襲與終局", "gdate": "2027/04/15", "sec": 10475, "shot": "assets/shot_10_lottery_280k.jpg", "title": "天選之子！貓菇 07 號獨得樂透 $286,062", "players": ["貓菇"], "type": "破產決戰", "desc": "4 月 15 日樂透開獎，昱如一舉抱走累積獎金 $286,062，感嘆「一輩子沒中過樂透竟然中在遊戲裡」，總資產突破 70 萬鎖定勝局。"}, {"phase": "四、破產逆襲與終局", "gdate": "2027/04/23", "sec": 10940, "shot": "assets/shot_12_final.jpg", "title": "全員投降！貓菇 $745,049 登基東京大富翁", "players": ["貓菇", "沙隆巴斯", "ソウソウ", "丁丁", "孫小美"], "type": "破產決戰", "desc": "面對 74.5 萬資產與滿街地產的貓菇，眾人於 3 小時 02 分宣告投降，游尚傑 $481K 居次、林昱宇靠乞討存到 $12,118 結束爆笑番外。"}], "quotes": [{"who": "游尚傑", "key": "沙隆巴斯", "sec": 457, "text": "現在到底是在醫院還是在坐牢啊，畫面上已經沒有玩家了，全部都死光了！"}, {"who": "游尚傑", "key": "沙隆巴斯", "sec": 1391, "text": "哇現在不拼個翻身還等什麼時候！（隨即兩倍做多東京海上）"}, {"who": "游尚傑", "key": "沙隆巴斯", "sec": 3623, "text": "欸靠杯好爆倉啊！因為我加了兩倍槓桿啊就爆了！"}, {"who": "丁丁", "key": "丁丁", "sec": 5738, "text": "真的啊，電腦才是最強的！我們四個真人打不過一支電腦，他在那邊做韭菜收割機是不是？"}, {"who": "游尚傑", "key": "沙隆巴斯", "sec": 6601, "text": "孫小美已經窮到只剩股票欸！你根本付不出錢欸！"}, {"who": "林昱宇", "key": "孫小美", "sec": 8641, "text": "我剛剛拒絕付那個 700 塊，然後我就破產了，幹！"}, {"who": "游尚傑", "key": "沙隆巴斯", "sec": 8656, "text": "孫小美，想不到你比丁丁還快破產！你變乞丐了，乞丐還可以玩！"}, {"who": "林昱宇", "key": "孫小美", "sec": 8877, "text": "我乞丐你還要跟我收什麼錢！媽的我乞丐還要付你錢？"}, {"who": "丁丁", "key": "丁丁", "sec": 10221, "text": "我現在的功能差不多都跟乞丐一樣，只差不能原地乞討。"}, {"who": "昱如", "key": "貓菇", "sec": 10487, "text": "媽的一輩子沒有中過樂透，竟然是中在遊戲裡面！（獨得 $286,062）"}, {"who": "林昱宇", "key": "孫小美", "sec": 10834, "text": "你要怪貓咕咕你不要怪我，我只是個乞丐。"}, {"who": "丁丁", "key": "丁丁", "sec": 10949, "text": "這場玩不贏 74 萬太離譜了，大家輪流投降吧！"}, {"who": "游尚傑", "key": "沙隆巴斯", "sec": 11211, "text": "你自己要自行宣布破產的還要怪誰，為了省 700 耶！"}], "awards": [{"icon": "👑", "title": "天選大富翁獎", "winner": "昱如（貓菇）", "key": "貓菇", "shot": "assets/shot_10_lottery_280k.jpg", "color": "#e63946", "summary": "終局總資產 $745,049，全員唯一突破 70 萬大關。", "proof": "AI 託管期間化身「韭菜收割機」短線暴賺，4/15 再以 07 號獨得樂透 $286,062，直接終結比賽。"}, {"icon": "📉", "title": "爆倉戰神獎", "winner": "游尚傑（沙隆巴斯）", "key": "沙隆巴斯", "shot": "assets/shot_margin_unlucky.jpg", "color": "#2a9d8f", "summary": "開局 2 倍槓桿做多東京海上慘遭強制平倉。", "proof": "雖然前期在 1:00:23 爆倉並歷經 16 件倒楣事件（住院 12 天、坐牢 22 天），後期靠東京海上與高階地產逆襲回第 2 名（$481,151）。"}, {"icon": "🥣", "title": "丐幫幫主獎", "winner": "林昱宇（孫小美）", "key": "孫小美", "shot": "assets/shot_07_bankrupt_700.jpg", "color": "#8338ec", "summary": "從全場最高 $510,227 摔落到為省 $700 宣告破產。", "proof": "3/24 拒絕付 $700 後轉職乞丐，不僅免付過路費，還靠到處乞討＋背炸彈撞人存回 $12,118，堪稱本場最大戲劇擔當。"}, {"icon": "💸", "title": "開局獨行＆提款機獎", "winner": "曹祐誠（ソウソウ）", "key": "ソウソウ", "shot": "assets/shot_sousou_peak.jpg", "color": "#3a86ff", "summary": "開局毒氣清場唯一在街上的人，中期資產王卻沒現金。", "proof": "3/10 資產衝上 $434,753，卻因現金長期見底＋連踩大額過路費與坐牢，自嘲「身上資產最多但一直在付錢給你們」。"}, {"icon": "🔥", "title": "破產邊緣試探獎", "winner": "丁丁（丁丁）", "key": "丁丁", "shot": "assets/shot_11_surrender.jpg", "color": "#f4a261", "summary": "兩度遭銀行強制清算地產，終局僅剩 $56,871。", "proof": "開局坐牢蹲最久，中後期兩度現金歸零被清算，卻一路咬牙撐到最後沒按破產，精準吐槽「只差不能原地乞討」。"}], "shots": [{"file": "assets/shot_01_start.jpg", "sec": 210, "title": "東京地圖正式開戰（12/29）", "desc": "五人全體初始 $200,000，孫小美率先衝出起點。"}, {"file": "assets/shot_02_jail_empty.jpg", "sec": 455, "title": "東京街頭空無一人（12/30）", "desc": "開局毒氣＋坐牢＋住院連鎖，路上只剩一隻小狗。"}, {"file": "assets/shot_03_leverage.jpg", "sec": 1399, "title": "2 倍做多東京海上（1/12）", "desc": "沙隆巴斯開啟槓桿炒股的不歸路。"}, {"file": "assets/shot_margin_unlucky.jpg", "sec": 3632, "title": "榮登本月最倒楣（2/15）", "desc": "槓桿爆倉同時獲頒「本月最倒楣」，意外損失 $12,628。"}, {"file": "assets/shot_05_ai_takeover.jpg", "sec": 5731, "title": "貓菇託管 AI 啟動（2/23）", "desc": "電腦接手後精準短線操作，資產突破 34.7 萬。"}, {"file": "assets/shot_sun_bday_zero_cash.jpg", "sec": 7016, "title": "窮到只剩股票（3/10）", "desc": "孫小美現金 $0、存款 $629，總資產卻高達 43.1 萬。"}, {"file": "assets/shot_07_bankrupt_700.jpg", "sec": 8642, "title": "孫小美破產了！（3/24）", "desc": "曾坐擁 51 萬的霸主，為了省 $700 瞬間歸零。"}, {"file": "assets/shot_09_shop_spree.jpg", "sec": 9705, "title": "600 點軍火庫掃貨（4/6）", "desc": "貓菇在道具店狂買機器娃娃、飛彈與定時炸彈。"}, {"file": "assets/shot_10_lottery_280k.jpg", "sec": 10475, "title": "獨得樂透 $286,062（4/15）", "desc": "07 號開出！貓菇資產一飛沖天徹底鎖定勝局。"}, {"file": "assets/shot_12_final.jpg", "sec": 10970, "title": "終局結算 $745,049（4/23）", "desc": "全員認輸投降，貓菇以絕對優勢奪得東京大富翁。"}], "ytBase": "https://youtu.be/l1Wwp2DqfNQ"};
+const PMAP = Object.fromEntries(DATA.players.map(p => [p.key, p]));
+const fmt = n => (n < 0 ? "-$" : "$") + Math.abs(Math.round(n)).toLocaleString("en-US");
+const hms = s => `${Math.floor(s/3600)}:${String(Math.floor(s%3600/60)).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`;
+const MAX_ASSET = 745049;
+
+// Hero Squad
+document.getElementById("heroSquad").innerHTML = DATA.players.map((p, i) => `
+  <div class="squad-item ${i===0?'champ':''}" style="--pcolor:${p.color}">
+    ${i===0 ? '<div class="squad-crown">👑</div>' : ''}
+    <img src="${p.avatar}" alt="${p.key}">
+    <div class="squad-name">${p.real}</div>
+  </div>
+`).join("");
+
+// 1. Roster with Avatar & Proportional Bars
+document.getElementById("rosterGrid").innerHTML = DATA.players.map(p => {
+  const peakPct = Math.max(2, Math.round((p.peakVal / MAX_ASSET) * 100));
+  const finPct = Math.max(2, Math.round((p.finalVal / MAX_ASSET) * 100));
+  return `
+  <div class="roster-card" style="--pcolor:${p.color}">
+    <div class="roster-head">
+      <img class="roster-avatar" src="${p.avatar}" alt="${p.key}">
+      <div>
+        <span class="roster-rank">${p.medal} 第 ${p.rank} 名</span>
+        <div class="roster-name">${p.real}</div>
+        <div class="roster-sub">${p.key}（${p.char}）</div>
+      </div>
+    </div>
+    <div class="bar-wrap">
+      <div class="bar-row"><span>最高</span><b>${p.peak}</b></div>
+      <div class="bar-track"><div class="bar-fill peak" style="width:${peakPct}%"></div></div>
+      <div class="bar-row"><span>終局</span><b style="color:${p.color}">${p.final}</b></div>
+      <div class="bar-track"><div class="bar-fill" style="width:${finPct}%"></div></div>
+    </div>
+    <div class="roster-note">${p.note}</div>
+  </div>`;
+}).join("");
+
+// 2. Interactive SVG Chart + Avatar Markers + Replay
+let activeMetric = "total";
+let visiblePlayers = new Set(DATA.players.map(p => p.key));
+let replayIdx = DATA.timeline.length - 1;
+let playTimer = null;
+
+const slider = document.getElementById("replaySlider");
+slider.max = DATA.timeline.length - 1;
+slider.value = replayIdx;
+
+function renderLegend() {
+  document.getElementById("legendRow").innerHTML = DATA.players.map(p => `
+    <div class="legend-pill ${visiblePlayers.has(p.key) ? "" : "off"}" style="--pcolor:${p.color}" data-p="${p.key}">
+      <img src="${p.avatar}" alt="${p.key}">
+      <span>${p.key}（${p.real}）</span>
+    </div>
+  `).join("");
+  document.querySelectorAll(".legend-pill").forEach(el => {
+    el.onclick = () => {
+      const k = el.dataset.p;
+      if (visiblePlayers.has(k) && visiblePlayers.size > 1) visiblePlayers.delete(k);
+      else visiblePlayers.add(k);
+      renderLegend();
+      renderChart();
+    };
+  });
+}
+
+function renderLiveStandings(idx) {
+  const entry = DATA.timeline[idx];
+  document.getElementById("replayDateLabel").textContent = `${entry.date} (${hms(entry.sec)})`;
+  const ranked = [...DATA.players].sort((a, b) => ((entry.players[b.key]?.[activeMetric] ?? 0) - (entry.players[a.key]?.[activeMetric] ?? 0)));
+  document.getElementById("liveStandings").innerHTML = ranked.map((p, i) => `
+    <div class="live-chip" style="--pcolor:${p.color}">
+      <img src="${p.avatar}" alt="${p.key}">
+      <div>
+        <div style="font-weight:800;">#${i+1} ${p.key}</div>
+        <div style="color:#475569;">${fmt(entry.players[p.key]?.[activeMetric] ?? 0)}</div>
+      </div>
+    </div>
+  `).join("");
+}
+
+function renderChart() {
+  const svg = document.getElementById("assetSvg");
+  const W = 980, H = 350, padL = 62, padR = 38, padT = 20, padB = 34;
+  const cw = W - padL - padR, ch = H - padT - padB;
+  const tl = DATA.timeline;
+  const maxDay = tl[tl.length - 1].day_idx;
+  const minDay = tl[0].day_idx;
+
+  let maxVal = 100000;
+  for (const e of tl) {
+    for (const p of DATA.players) {
+      if (!visiblePlayers.has(p.key)) continue;
+      const v = e.players[p.key]?.[activeMetric] ?? 0;
+      if (v > maxVal) maxVal = v;
+    }
+  }
+  maxVal = Math.ceil(maxVal / 100000) * 100000 || 100000;
+
+  const xOf = d => padL + ((d - minDay) / Math.max(1, maxDay - minDay)) * cw;
+  const yOf = v => padT + ch - (Math.max(0, v) / maxVal) * ch;
+
+  let defs = "<defs>";
+  DATA.players.forEach((p, idx) => {
+    defs += `<clipPath id="clip-p-${idx}"><circle cx="0" cy="0" r="13"/></clipPath>`;
+  });
+  defs += "</defs>";
+
+  let out = defs;
+  const steps = 5;
+  for (let i = 0; i <= steps; i++) {
+    const val = (maxVal / steps) * i;
+    const y = yOf(val);
+    out += `<line x1="${padL}" y1="${y}" x2="${W-padR}" y2="${y}" stroke="#e2e8f0" stroke-dasharray="3,3"/>`;
+    out += `<text x="${padL-8}" y="${y+4}" text-anchor="end" font-size="11" fill="#64748b">$${Math.round(val/1000)}K</text>`;
+  }
+  const xStep = Math.max(1, Math.floor(tl.length / 10));
+  for (let i = 0; i < tl.length; i += xStep) {
+    const x = xOf(tl[i].day_idx);
+    out += `<text x="${x}" y="${H-10}" text-anchor="middle" font-size="11" fill="#64748b">${tl[i].label}</text>`;
+  }
+
+  const sub = tl.slice(0, replayIdx + 1);
+  // Draw lines first
+  for (const p of DATA.players) {
+    if (!visiblePlayers.has(p.key)) continue;
+    const pts = sub.filter(e => e.players[p.key]).map(e => `${xOf(e.day_idx).toFixed(1)},${yOf(e.players[p.key][activeMetric]).toFixed(1)}`);
+    if (pts.length) {
+      out += `<polyline fill="none" stroke="${p.color}" stroke-width="2.8" stroke-linejoin="round" points="${pts.join(" ")}"/>`;
+    }
+  }
+  // Draw avatar markers at current replay head
+  DATA.players.forEach((p, idx) => {
+    if (!visiblePlayers.has(p.key)) return;
+    const last = sub[sub.length - 1];
+    if (last && last.players[p.key]) {
+      const cx = xOf(last.day_idx), cy = yOf(last.players[p.key][activeMetric]);
+      out += `<g transform="translate(${cx.toFixed(1)},${cy.toFixed(1)})">
+        <circle r="15" fill="${p.color}"/>
+        <circle r="13" fill="#fff"/>
+        <image href="${p.avatar}" x="-13" y="-13" width="26" height="26" clip-path="url(#clip-p-${idx})" preserveAspectRatio="xMidYMid slice"/>
+      </g>`;
+    }
+  });
+
+  out += `<line id="hoverLine" x1="0" y1="${padT}" x2="0" y2="${padT+ch}" stroke="#94a3b8" stroke-width="1" stroke-dasharray="4,3" visibility="hidden"/>`;
+  out += `<rect id="hoverZone" x="${padL}" y="${padT}" width="${cw}" height="${ch}" fill="transparent" style="cursor:crosshair"/>`;
+
+  svg.innerHTML = out;
+  renderLiveStandings(replayIdx);
+
+  const hz = document.getElementById("hoverZone");
+  const hl = document.getElementById("hoverLine");
+  const tip = document.getElementById("chartTooltip");
+  hz.onmousemove = ev => {
+    const rect = svg.getBoundingClientRect();
+    const sx = ((ev.clientX - rect.left) / rect.width) * W;
+    const targetDay = minDay + ((sx - padL) / cw) * (maxDay - minDay);
+    let best = tl[0], bestDist = 9999;
+    for (const e of tl) {
+      const d = Math.abs(e.day_idx - targetDay);
+      if (d < bestDist) { bestDist = d; best = e; }
+    }
+    const gx = xOf(best.day_idx);
+    hl.setAttribute("x1", gx); hl.setAttribute("x2", gx); hl.setAttribute("visibility", "visible");
+    const rows = [...DATA.players].filter(p => visiblePlayers.has(p.key))
+      .sort((a,b) => (best.players[b.key]?.[activeMetric]??0) - (best.players[a.key]?.[activeMetric]??0))
+      .map(p => `<div class="tip-row" style="--pcolor:${p.color}"><span class="tip-who"><img src="${p.avatar}"> ${p.key}</span><b>${fmt(best.players[p.key]?.[activeMetric]??0)}</b></div>`).join("");
+    tip.innerHTML = `<div style="font-weight:800;margin-bottom:5px;border-bottom:1px solid #334155;padding-bottom:3px;">${best.date}｜${hms(best.sec)}</div>${rows}`;
+    tip.style.display = "block";
+    const px = ev.clientX - rect.left;
+    tip.style.left = (px > rect.width * 0.65 ? px - 230 : px + 16) + "px";
+    tip.style.top = "14px";
+  };
+  hz.onmouseleave = () => {
+    hl.setAttribute("visibility", "hidden");
+    tip.style.display = "none";
+  };
+}
+
+document.querySelectorAll("#metricTabs .tab-btn").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll("#metricTabs .tab-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    activeMetric = btn.dataset.metric;
+    renderChart();
+  };
+});
+
+slider.oninput = () => {
+  replayIdx = Number(slider.value);
+  renderChart();
+};
+
+document.getElementById("playBtn").onclick = () => {
+  const btn = document.getElementById("playBtn");
+  if (playTimer) { clearInterval(playTimer); playTimer = null; btn.textContent = "▶ 回放賽局"; return; }
+  if (replayIdx >= DATA.timeline.length - 1) replayIdx = 0;
+  btn.textContent = "⏸ 暫停";
+  playTimer = setInterval(() => {
+    replayIdx++;
+    slider.value = replayIdx;
+    renderChart();
+    if (replayIdx >= DATA.timeline.length - 1) {
+      clearInterval(playTimer); playTimer = null; btn.textContent = "▶ 回放賽局";
+    }
+  }, 110);
+};
+
+// 3. Magazine Timeline
+let tlFilter = "全部";
+const tlCats = ["全部", "開局", "股市", "互坑", "破產決戰"];
+function renderTimeline() {
+  document.getElementById("tlFilters").innerHTML = tlCats.map(c =>
+    `<button class="filter-pill ${tlFilter===c?"active":""}" onclick="tlFilter='${c}';renderTimeline()">${c}</button>`
+  ).join("");
+  const list = DATA.events.filter(e => tlFilter === "全部" || e.type === tlFilter);
+  document.getElementById("timelineList").innerHTML = list.map((e, i) => `
+    <div class="tl-item">
+      <div class="tl-thumb" onclick="openCustomLightbox('${e.shot}', '${e.title.replace(/'/g,"\'")}', '${e.desc.replace(/'/g,"\'")}', ${e.sec})">
+        <img src="${e.shot}" alt="${e.title}">
+        <a class="tl-yt-badge" href="${DATA.ytBase}?t=${e.sec}" target="_blank" onclick="event.stopPropagation()">▶ ${hms(e.sec)}</a>
+      </div>
+      <div class="tl-body">
+        <div class="tl-meta">
+          <span class="tl-date">${e.gdate}</span>
+          <span class="tl-phase">${e.phase}</span>
+          <div class="tl-avatars">
+            ${e.players.map(pk => {
+              const p = PMAP[pk];
+              return p ? `<img src="${p.avatar}" title="${p.real}（${p.key}）" style="--pcolor:${p.color}">` : "";
+            }).join("")}
+          </div>
+        </div>
+        <div class="tl-title">${e.title}</div>
+        <div class="tl-desc">${e.desc}</div>
+      </div>
+    </div>
+  `).join("");
+}
+
+// 4. Shots + Lightbox
+document.getElementById("shotsGrid").innerHTML = DATA.shots.map((s, idx) => `
+  <div class="shot-card" onclick="openCustomLightbox('${s.file}', '${s.title.replace(/'/g,"\'")}', '${s.desc.replace(/'/g,"\'")}', ${s.sec})">
+    <img src="${s.file}" alt="${s.title}">
+    <div class="shot-body">
+      <div class="shot-title">${s.title}</div>
+      <div class="shot-desc">${s.desc}</div>
+    </div>
+  </div>
+`).join("");
+
+function openCustomLightbox(src, title, desc, sec) {
+  document.getElementById("lbImg").src = src;
+  document.getElementById("lbTitle").textContent = title;
+  document.getElementById("lbDesc").textContent = desc;
+  document.getElementById("lbYt").href = `${DATA.ytBase}?t=${sec}`;
+  document.getElementById("lightbox").classList.add("show");
+}
+function closeLightbox() { document.getElementById("lightbox").classList.remove("show"); }
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeLightbox(); });
+
+// 5. Speech-bubble Quotes
+let qFilter = "全部";
+const qSpeakers = ["全部", "游尚傑", "林昱宇", "丁丁", "昱如"];
+function renderQuotes() {
+  document.getElementById("quoteFilters").innerHTML = qSpeakers.map(s =>
+    `<button class="filter-pill ${qFilter===s?"active":""}" onclick="qFilter='${s}';renderQuotes()">${s}</button>`
+  ).join("");
+  const list = DATA.quotes.filter(q => qFilter === "全部" || q.who === qFilter);
+  document.getElementById("quotesGrid").innerHTML = list.map((q, i) => {
+    const p = PMAP[q.key];
+    return `
+    <div class="quote-card" style="--pcolor:${p ? p.color : '#64748b'}">
+      <img class="quote-avatar" src="${p ? p.avatar : ''}" alt="${q.who}">
+      <div class="quote-bubble">
+        <div class="quote-text">「${q.text}」</div>
+        <div class="quote-meta">
+          <span>— <b>${q.who}</b>（${q.key}）</span>
+          <a class="yt-link" href="${DATA.ytBase}?t=${q.sec}" target="_blank">▶ ${hms(q.sec)}</a>
+        </div>
+      </div>
+    </div>`;
+  }).join("");
+}
+document.getElementById("randomQuoteBtn").onclick = () => {
+  qFilter = "全部"; renderQuotes();
+  const cards = document.querySelectorAll(".quote-card");
+  const pick = cards[Math.floor(Math.random() * cards.length)];
+  pick.classList.add("highlight");
+  pick.scrollIntoView({ behavior: "smooth", block: "center" });
+  setTimeout(() => pick.classList.remove("highlight"), 2200);
+};
+
+// 6. Visual Awards
+document.getElementById("awardsGrid").innerHTML = DATA.awards.map(a => {
+  const p = PMAP[a.key];
+  return `
+  <div class="award-card" style="--acolor:${a.color}" onclick="this.classList.toggle('open')">
+    <div class="award-banner">
+      <img class="bg-shot" src="${a.shot}" alt="${a.title}">
+      <div class="award-trophy">${a.icon}</div>
+      <img class="award-winner-pic" src="${p ? p.avatar : ''}" alt="${a.winner}">
+    </div>
+    <div class="award-body">
+      <div class="award-title">${a.title}</div>
+      <div class="award-winner">${a.winner}</div>
+      <div class="award-summary">${a.summary}</div>
+      <div class="award-proof"><b>戰報佐證：</b>${a.proof}</div>
+      <div class="award-hint">點擊展開戰報佐證 ▾</div>
+    </div>
+  </div>`;
+}).join("");
+
+renderLegend();
+renderChart();
+renderTimeline();
+renderQuotes();
+</script>
+</body>
+</html>
