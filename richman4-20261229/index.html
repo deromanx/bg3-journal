@@ -149,6 +149,26 @@
   .bar-fill.peak { background: #94a3b8; }
   .roster-note { font-size: 12px; color: #334155; border-top: 1px dashed var(--border); padding-top: 7px; margin-top: 6px; }
 
+  /* Scorecard */
+  .scorecard-box {
+    background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+    padding: 18px 20px; display: grid; grid-template-columns: 330px 1fr; gap: 22px;
+    align-items: center; box-shadow: 0 4px 14px rgba(0,0,0,0.04); break-inside: avoid;
+  }
+  .scorecard-img {
+    width: 100%; border-radius: 12px; cursor: pointer; display: block;
+    box-shadow: 0 6px 18px rgba(30, 41, 59, 0.16); transition: transform 0.15s ease;
+  }
+  .scorecard-img:hover { transform: scale(1.015); }
+  .sc-stats {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0;
+  }
+  .sc-stat {
+    background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px;
+  }
+  .sc-stat-lbl { font-size: 11.5px; color: var(--muted); }
+  .sc-stat-val { font-size: 17px; font-weight: 800; color: #0f172a; margin-top: 2px; }
+
   /* Chart Panel */
   .chart-card {
     background: var(--card); border: 1px solid var(--border);
@@ -338,6 +358,8 @@
 
   @media (max-width: 780px) {
     .tl-item { grid-template-columns: 1fr; }
+    .scorecard-box { grid-template-columns: 1fr; }
+    .sc-stats { grid-template-columns: repeat(2, 1fr); }
     .kpi-row { grid-template-columns: repeat(2, 1fr); }
     .live-standings { grid-template-columns: repeat(2, 1fr); }
   }
@@ -408,6 +430,24 @@
 
   <div class="section-title"><span>👥 團員選角與最終戰績</span></div>
   <div class="roster-grid" id="rosterGrid"></div>
+
+  <div class="section-title"><span>🏆 遊戲官方結算卡 <span class="no-print" style="font-size:13px;font-weight:500;color:#64748b;">（點擊放大）</span></span></div>
+  <div class="scorecard-box">
+    <img class="scorecard-img" src="assets/official_scorecard.png" alt="大富翁 4 官方遊戲結算卡" onclick="openCustomLightbox(this.src, '大富翁 4・高清重製 官方結算卡（2027/4/26）', '東京地圖歷時 118 天，貓菇以 $747,343 獲勝（最高資產 $748,607）。', 10970)">
+    <div>
+      <div style="font-size:18px;font-weight:800;color:#0f172a;margin-bottom:6px;">貓菇獲勝！東京地圖 118 天官方總結算</div>
+      <div style="font-size:13.5px;color:#475569;">在眾人於 4 月 23 日宣告投降後，遊戲歷時 <b>118 天</b>於 <b>2027/4/26</b> 完成破產清算結算。貓菇不僅房地產與股票雙棲，幸運事件更以 11 次大幅領先倒楣事件 6 次。</div>
+      <div class="sc-stats">
+        <div class="sc-stat"><div class="sc-stat-lbl">最終總資產</div><div class="sc-stat-val" style="color:#e63946;">$747,343</div></div>
+        <div class="sc-stat"><div class="sc-stat-lbl">歷史最高資產</div><div class="sc-stat-val">$748,607</div></div>
+        <div class="sc-stat"><div class="sc-stat-lbl">股票獲利</div><div class="sc-stat-val" style="color:#10b981;">+$127,387</div></div>
+        <div class="sc-stat"><div class="sc-stat-lbl">買地 / 蓋房</div><div class="sc-stat-val">31 塊 / 4 次</div></div>
+        <div class="sc-stat"><div class="sc-stat-lbl">過路費收 / 支</div><div class="sc-stat-val">$26.2K / $28.1K</div></div>
+        <div class="sc-stat"><div class="sc-stat-lbl">幸運 / 倒楣</div><div class="sc-stat-val">11 次 / 6 次</div></div>
+      </div>
+      <div style="font-size:12.5px;color:#64748b;">註：結算排名依破產順序倒序判定（貓菇第 1，其餘 4 人於最後依投降清算標記破產）。</div>
+    </div>
+  </div>
 
   <div class="section-title"><span>📈 資產走勢互動對比圖 <span class="no-print" style="font-size:13px;font-weight:500;color:#64748b;">（拖拉滑桿讓頭像沿折線賽跑！）</span></span></div>
   <div class="chart-card">
